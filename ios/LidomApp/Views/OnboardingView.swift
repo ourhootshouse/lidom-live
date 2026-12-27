@@ -26,12 +26,12 @@ struct OnboardingView: View {
                 .padding(.top, 12)
 
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                    VStack(spacing: 10) {
                         ForEach(teams) { team in
-                            teamCard(team)
+                            teamRow(team)
                         }
                     }
-                    .padding(.bottom, 8)
+                    .padding(.bottom, 12)
                 }
 
                 PrimaryCTAButton(
@@ -58,7 +58,7 @@ struct OnboardingView: View {
         return TeamPalette.color(id: selectedTeam.id, fallbackHex: selectedTeam.primaryColor)
     }
 
-    private func teamCard(_ team: Team) -> some View {
+    private func teamRow(_ team: Team) -> some View {
         let selected = selectedTeamId == team.id
         let color = TeamPalette.color(id: team.id, fallbackHex: team.primaryColor)
         return Button {
@@ -66,38 +66,35 @@ struct OnboardingView: View {
                 selectedTeamId = team.id
             }
         } label: {
-            VStack(spacing: 12) {
-                ZStack(alignment: .topTrailing) {
-                    TeamCrest(abbreviation: team.abbreviation, teamId: team.id, colorHex: team.primaryColor, size: 58)
-                    if selected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.title3)
-                            .foregroundStyle(.white, color)
-                            .offset(x: 10, y: -8)
-                    }
+            HStack(spacing: 14) {
+                TeamCrest(abbreviation: team.abbreviation, teamId: team.id, colorHex: team.primaryColor, size: 48)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(team.name)
+                        .font(.headline)
+                        .foregroundStyle(LidomTheme.text)
+                    Text(team.locationName ?? "")
+                        .font(.subheadline)
+                        .foregroundStyle(LidomTheme.muted)
                 }
-                Text(team.shortName)
-                    .font(.headline)
-                    .foregroundStyle(LidomTheme.text)
-                Text(team.locationName ?? "")
-                    .font(.caption)
-                    .foregroundStyle(LidomTheme.muted)
+                Spacer(minLength: 8)
+                if selected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(color)
+                }
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 18)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 14)
             .background(
-                LinearGradient(
-                    colors: [color.opacity(selected ? 0.34 : 0.16), LidomTheme.card],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ),
-                in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+                selected ? color.opacity(0.16) : LidomTheme.card,
+                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .stroke(selected ? color : LidomTheme.hairline, lineWidth: selected ? 2 : 1)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(selected ? color.opacity(0.85) : LidomTheme.hairline, lineWidth: selected ? 1.5 : 1)
             )
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : AccessibilityTraits())
     }
 }

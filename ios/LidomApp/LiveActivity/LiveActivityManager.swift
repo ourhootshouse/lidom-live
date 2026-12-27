@@ -47,8 +47,8 @@ final class LiveActivityManager: ObservableObject {
             homeAbbr: game.home.abbreviation,
             awayName: game.away.shortName,
             homeName: game.home.shortName,
-            awayColorHex: game.away.primaryColor,
-            homeColorHex: game.home.primaryColor
+            awayColorHex: TeamPalette.hex(id: game.away.id, fallback: game.away.primaryColor),
+            homeColorHex: TeamPalette.hex(id: game.home.id, fallback: game.home.primaryColor)
         )
         let state = contentState(from: game)
 

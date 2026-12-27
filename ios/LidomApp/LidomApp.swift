@@ -21,7 +21,7 @@ struct LidomApp: App {
                 .environmentObject(preferences)
                 .environmentObject(push)
                 .environmentObject(liveActivities)
-                .preferredColorScheme(.dark)
+                .tint(LidomTheme.accent)
                 .onAppear {
                     push.attach(preferences: preferences)
                     liveActivities.attach(preferences: preferences)

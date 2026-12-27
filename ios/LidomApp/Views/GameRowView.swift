@@ -2,57 +2,83 @@ import SwiftUI
 
 struct GameRowView: View {
     let game: ScoreGame
+    var records: [Int: StandingRow] = [:]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
                 GameTypeBadge(label: game.gameTypeLabel)
                 Spacer()
-                statusLabel
-            }
-            teamLine(game.away, score: game.away.score)
-            teamLine(game.home, score: game.home.score)
-            if let venue = game.venue {
-                Text(venue)
-                    .font(.caption)
-                    .foregroundStyle(LidomTheme.muted)
-            }
-        }
-        .padding()
-        .background(LidomTheme.card, in: RoundedRectangle(cornerRadius: 16))
-    }
-
-    private var statusLabel: some View {
-        Group {
-            if game.isLive, let linescore = game.linescore {
-                HStack(spacing: 8) {
+                if game.isLive, let linescore = game.linescore {
                     Text(inningText(linescore))
-                    Text("\(linescore.outs ?? 0) out")
-                    BaseDiamond(onFirst: linescore.onFirst, onSecond: linescore.onSecond, onThird: linescore.onThird, size: 12)
+                        .font(.caption.weight(.bold).monospacedDigit())
+                        .foregroundStyle(LidomTheme.live)
+                    BaseDiamondView(
+                        onFirst: linescore.onFirst,
+                        onSecond: linescore.onSecond,
+                        onThird: linescore.onThird,
+                        outs: linescore.outs ?? 0,
+                        size: 11,
+                        filled: LidomTheme.live,
+                        empty: LidomTheme.faint
+                    )
                 }
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(LidomTheme.live)
-            } else if game.isFinal {
-                Text("Final").font(.caption.weight(.bold)).foregroundStyle(LidomTheme.muted)
-            } else {
-                Text(DateFormatting.localTime(game.startTime))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(LidomTheme.muted)
+                GameStatusPill(game: game)
             }
+
+            teamLine(game.away, isWinner: game.winnerIsAway == true, isLoser: game.winnerIsAway == false)
+            teamLine(game.home, isWinner: game.winnerIsAway == false, isLoser: game.winnerIsAway == true)
+
+            HStack {
+                if let linescore = game.linescore {
+                    Text("R \(linescore.away.runs)-\(linescore.home.runs)  ·  H \(linescore.away.hits)-\(linescore.home.hits)  ·  E \(linescore.away.errors)-\(linescore.home.errors)")
+                        .font(.caption.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(LidomTheme.muted)
+                } else if let venue = game.venue {
+                    Text(venue)
+                        .font(.caption)
+                        .foregroundStyle(LidomTheme.muted)
+                        .lineLimit(1)
+                }
+                Spacer()
+                if !game.isLive, !game.isFinal, let pitcher = game.home.probablePitcher ?? game.away.probablePitcher {
+                    Text(pitcher.fullName)
+                        .font(.caption)
+                        .foregroundStyle(LidomTheme.faint)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .padding(16)
+        .lidomCard()
+    }
+
+    private func teamLine(_ team: ScoreTeam, isWinner: Bool, isLoser: Bool) -> some View {
+        HStack(spacing: 12) {
+            TeamCrest(abbreviation: team.abbreviation, teamId: team.id, colorHex: team.primaryColor, size: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(team.shortName)
+                    .font(.headline)
+                    .foregroundStyle(isLoser ? LidomTheme.loss : LidomTheme.text)
+                RecordLabel(record: recordText(team.id))
+            }
+            Spacer()
+            Text(team.score.map(String.init) ?? "–")
+                .font(.title2.monospacedDigit().weight(.heavy))
+                .foregroundStyle(scoreColor(isWinner: isWinner, isLoser: isLoser, hasScore: team.score != nil))
         }
     }
 
-    private func teamLine(_ team: ScoreTeam, score: Int?) -> some View {
-        HStack {
-            TeamBadge(abbreviation: team.abbreviation, colorHex: team.primaryColor, size: 28)
-            Text(team.shortName)
-                .font(.headline)
-                .foregroundStyle(LidomTheme.text)
-            Spacer()
-            Text(score.map(String.init) ?? "–")
-                .font(.title3.monospacedDigit().weight(.bold))
-                .foregroundStyle(LidomTheme.text)
-        }
+    private func recordText(_ teamId: Int) -> String? {
+        guard let row = records[teamId] else { return nil }
+        return "\(row.wins)-\(row.losses)"
+    }
+
+    private func scoreColor(isWinner: Bool, isLoser: Bool, hasScore: Bool) -> Color {
+        if !hasScore { return LidomTheme.faint }
+        if isWinner { return LidomTheme.win }
+        if isLoser { return LidomTheme.loss }
+        return LidomTheme.text
     }
 
     private func inningText(_ linescore: LinescoreState) -> String {

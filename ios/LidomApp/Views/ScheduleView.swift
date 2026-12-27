@@ -12,47 +12,62 @@ struct ScheduleView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                Picker("Filter", selection: $model.filter) {
-                    ForEach(ScheduleViewModel.Filter.allCases) { filter in
-                        Text(filter.rawValue).tag(filter)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Schedule")
+                        .font(.largeTitle.weight(.heavy))
+                        .foregroundStyle(LidomTheme.text)
+                        .padding(.top, 8)
 
-                List {
-                    ForEach(model.games) { game in
-                        NavigationLink(value: game.gamePk) {
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack {
-                                    GameTypeBadge(label: game.gameTypeLabel)
-                                    Spacer()
-                                    Text(game.officialDate)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                    PillSegmentedControl(
+                        options: ScheduleViewModel.Filter.allCases,
+                        selection: $model.filter,
+                        title: { $0.rawValue }
+                    )
+
+                    if model.isLoading && model.games.isEmpty {
+                        ScoreCardSkeleton()
+                        ScoreCardSkeleton()
+                        ScoreCardSkeleton()
+                    }
+
+                    if let errorMessage = model.errorMessage {
+                        Text(errorMessage).font(.footnote).foregroundStyle(LidomTheme.warning)
+                    }
+
+                    ForEach(groupedDates, id: \.self) { date in
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(DateFormatting.mediumDate(date).uppercased())
+                                .font(.caption.weight(.heavy))
+                                .tracking(0.6)
+                                .foregroundStyle(LidomTheme.muted)
+                            ForEach(games(on: date)) { game in
+                                NavigationLink(value: GameRoute(gamePk: game.gamePk)) {
+                                    GameRowView(game: game)
                                 }
-                                Text("\(game.away.shortName) @ \(game.home.shortName)")
-                                    .font(.headline)
-                                HStack {
-                                    Text(game.isFinal ? "Final \(game.away.score ?? 0)-\(game.home.score ?? 0)" : DateFormatting.localTime(game.startTime))
-                                    Spacer()
-                                    Text(game.venue ?? "")
-                                }
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .buttonStyle(.plain)
                             }
-                            .padding(.vertical, 4)
                         }
                     }
+
+                    if model.games.isEmpty && !model.isLoading {
+                        EmptyStateCard(
+                            icon: "calendar",
+                            title: "No games in this window",
+                            message: model.filter == .myTeam
+                                ? "Your favorite team has no games in the next few weeks."
+                                : "The LIDOM slate is empty for this window."
+                        )
+                    }
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 24)
             }
-            .background(LidomTheme.background.ignoresSafeArea())
-            .navigationTitle("Schedule")
-            .navigationDestination(for: Int.self) { gamePk in
-                GameDetailView(gamePk: gamePk, api: api)
+            .lidomScreenBackground()
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: GameRoute.self) { route in
+                GameDetailView(gamePk: route.gamePk, api: api, previewGame: model.games.first { $0.gamePk == route.gamePk })
             }
             .task { await model.load(preferences: preferences) }
             .onChange(of: model.filter) { _, _ in
@@ -60,5 +75,17 @@ struct ScheduleView: View {
             }
             .refreshable { await model.load(preferences: preferences) }
         }
+    }
+
+    private var groupedDates: [String] {
+        var seen: [String] = []
+        for game in model.games where !seen.contains(game.officialDate) {
+            seen.append(game.officialDate)
+        }
+        return seen
+    }
+
+    private func games(on date: String) -> [ScoreGame] {
+        model.games.filter { $0.officialDate == date }
     }
 }

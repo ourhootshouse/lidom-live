@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor
 final class ScheduleViewModel: ObservableObject {
-    enum Filter: String, CaseIterable, Identifiable {
+    enum Filter: String, CaseIterable, Identifiable, Hashable {
         case myTeam = "My Team"
         case allTeams = "All Teams"
         var id: String { rawValue }

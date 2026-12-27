@@ -2,15 +2,16 @@ import Foundation
 
 @MainActor
 final class GameDetailViewModel: ObservableObject {
-    enum Tab: String, CaseIterable, Identifiable {
-        case summary = "Linescore"
-        case boxscore = "Boxscore"
+    enum Tab: String, CaseIterable, Identifiable, Hashable {
+        case boxScore = "Box Score"
         case plays = "Play-by-Play"
+        case matchup = "Matchup"
         var id: String { rawValue }
     }
 
     @Published var detail: GameDetail?
-    @Published var tab: Tab = .summary
+    @Published var tab: Tab = .boxScore
+    @Published var boxTeamIsHome = false
     @Published var isLoading = false
     @Published var errorMessage: String?
 

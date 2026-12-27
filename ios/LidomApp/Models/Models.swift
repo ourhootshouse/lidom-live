@@ -262,6 +262,14 @@ struct RosterResponse: Codable {
 }
 
 enum DateFormatting {
+    static let astTimeZone = TimeZone(identifier: "America/Santo_Domingo") ?? .current
+
+    static var astCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = astTimeZone
+        return calendar
+    }
+
     static let isoDay: DateFormatter = {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
@@ -290,5 +298,49 @@ enum DateFormatting {
 
     static func todayAST() -> String {
         isoDay.string(from: Date())
+    }
+
+    static func mediumDate(_ isoDayValue: String) -> String {
+        guard let date = isoDay.date(from: isoDayValue) else { return isoDayValue }
+        let formatter = DateFormatter()
+        formatter.calendar = astCalendar
+        formatter.timeZone = astTimeZone
+        formatter.dateFormat = "EEE, MMM d"
+        return formatter.string(from: date)
+    }
+
+    static func countdown(to iso: String) -> String? {
+        guard let date = parseISO(iso) else { return nil }
+        let interval = date.timeIntervalSinceNow
+        guard interval > 0 else { return nil }
+        let hours = Int(interval) / 3600
+        let minutes = (Int(interval) % 3600) / 60
+        if hours >= 24 {
+            let days = hours / 24
+            return days == 1 ? "Starts in 1 day" : "Starts in \(days) days"
+        }
+        if hours > 0 {
+            return "Starts in \(hours)h \(minutes)m"
+        }
+        return "Starts in \(max(minutes, 1))m"
+    }
+}
+
+struct GameRoute: Hashable {
+    let gamePk: Int
+}
+
+struct TeamRoute: Hashable {
+    let teamId: Int
+}
+
+extension ScoreGame {
+    var winnerIsAway: Bool? {
+        guard isFinal, let awayScore = away.score, let homeScore = home.score, awayScore != homeScore else { return nil }
+        return awayScore > homeScore
+    }
+
+    func involves(teamId: Int) -> Bool {
+        away.id == teamId || home.id == teamId
     }
 }

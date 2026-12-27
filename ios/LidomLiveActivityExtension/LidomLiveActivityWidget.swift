@@ -6,66 +6,87 @@ struct LidomLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LidomGameAttributes.self) { context in
             LockScreenLiveActivityView(context: context)
-                .activityBackgroundTint(Color.black.opacity(0.82))
+                .activityBackgroundTint(Color(hex: "#0B0F17").opacity(0.94))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    islandTeam(abbr: context.attributes.awayAbbr, score: context.state.awayScore, color: context.attributes.awayColorHex)
+                    islandTeam(
+                        abbr: context.attributes.awayAbbr,
+                        score: context.state.awayScore,
+                        color: context.attributes.awayColorHex
+                    )
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    islandTeam(abbr: context.attributes.homeAbbr, score: context.state.homeScore, color: context.attributes.homeColorHex)
+                    islandTeam(
+                        abbr: context.attributes.homeAbbr,
+                        score: context.state.homeScore,
+                        color: context.attributes.homeColorHex
+                    )
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    VStack(spacing: 2) {
+                    VStack(spacing: 4) {
                         Text(inningLabel(context.state))
-                            .font(.caption.weight(.bold))
-                        Text("\(context.state.outs) out")
-                            .font(.caption2)
+                            .font(.caption.weight(.heavy).monospacedDigit())
+                        BaseDiamondView(
+                            onFirst: context.state.onFirst,
+                            onSecond: context.state.onSecond,
+                            onThird: context.state.onThird,
+                            outs: context.state.outs,
+                            size: 11,
+                            filled: Color(hex: "#F5B700"),
+                            empty: Color.white.opacity(0.28)
+                        )
                     }
                     .foregroundStyle(.white)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack {
-                        BaseDiamond(onFirst: context.state.onFirst, onSecond: context.state.onSecond, onThird: context.state.onThird, size: 12)
-                        Text(context.state.lastPlay.isEmpty ? context.state.status : context.state.lastPlay)
-                            .font(.caption2)
-                            .lineLimit(2)
-                            .foregroundStyle(.white.opacity(0.85))
-                    }
+                    Text(context.state.lastPlay.isEmpty ? context.state.status : context.state.lastPlay)
+                        .font(.caption2)
+                        .lineLimit(2)
+                        .foregroundStyle(.white.opacity(0.85))
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } compactLeading: {
                 HStack(spacing: 4) {
-                    Text(context.attributes.awayAbbr)
+                    TeamCrest(
+                        abbreviation: context.attributes.awayAbbr,
+                        colorHex: context.attributes.awayColorHex,
+                        size: 16
+                    )
                     Text("\(context.state.awayScore)")
-                        .fontWeight(.bold)
+                        .font(.caption.weight(.heavy).monospacedDigit())
                 }
-                .font(.caption2)
             } compactTrailing: {
                 HStack(spacing: 4) {
                     Text("\(context.state.homeScore)")
-                        .fontWeight(.bold)
-                    Text(context.attributes.homeAbbr)
+                        .font(.caption.weight(.heavy).monospacedDigit())
+                    TeamCrest(
+                        abbreviation: context.attributes.homeAbbr,
+                        colorHex: context.attributes.homeColorHex,
+                        size: 16
+                    )
                     Text(inningLabel(context.state))
-                        .fontWeight(.semibold)
+                        .font(.caption2.weight(.bold).monospacedDigit())
                 }
-                .font(.caption2)
             } minimal: {
                 Text(inningLabel(context.state))
-                    .font(.caption2.weight(.bold))
+                    .font(.caption2.weight(.heavy).monospacedDigit())
             }
         }
     }
 
     private func islandTeam(abbr: String, score: Int, color: String) -> some View {
-        VStack {
-            Text(abbr).font(.caption.weight(.bold)).foregroundStyle(Color(hex: color))
-            Text("\(score)").font(.title3.weight(.heavy)).foregroundStyle(.white)
+        VStack(spacing: 4) {
+            TeamCrest(abbreviation: abbr, colorHex: color, size: 22)
+            Text("\(score)")
+                .font(.title3.weight(.heavy).monospacedDigit())
+                .foregroundStyle(.white)
         }
     }
 
     private func inningLabel(_ state: LidomGameAttributes.ContentState) -> String {
-        "\(state.isTopInning ? "▲" : "▼") \(state.inning)"
+        "\(state.isTopInning ? "▲" : "▼")\(state.inning)"
     }
 }
 
@@ -73,28 +94,48 @@ struct LockScreenLiveActivityView: View {
     let context: ActivityViewContext<LidomGameAttributes>
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("LIDOM")
-                    .font(.caption.weight(.heavy))
+                Text("PELOTA INVERNAL")
+                    .font(.caption2.weight(.heavy))
+                    .tracking(0.8)
                     .foregroundStyle(.white.opacity(0.7))
                 Spacer()
-                Text(context.state.status)
-                    .font(.caption.weight(.semibold))
+                Text(context.state.status.uppercased())
+                    .font(.caption2.weight(.bold))
                     .foregroundStyle(.white.opacity(0.8))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.white.opacity(0.12), in: Capsule())
             }
-            HStack {
-                teamColumn(abbr: context.attributes.awayAbbr, name: context.attributes.awayName, score: context.state.awayScore, color: context.attributes.awayColorHex)
-                VStack(spacing: 4) {
-                    Text("\(context.state.isTopInning ? "Top" : "Bot") \(context.state.inning)")
-                        .font(.headline)
-                    Text("\(context.state.outs) out")
-                        .font(.caption)
-                    BaseDiamond(onFirst: context.state.onFirst, onSecond: context.state.onSecond, onThird: context.state.onThird, size: 14)
+            HStack(alignment: .center) {
+                teamColumn(
+                    abbr: context.attributes.awayAbbr,
+                    name: context.attributes.awayName,
+                    score: context.state.awayScore,
+                    color: context.attributes.awayColorHex
+                )
+                VStack(spacing: 6) {
+                    Text("\(context.state.isTopInning ? "▲" : "▼") \(context.state.inning)")
+                        .font(.headline.monospacedDigit().weight(.heavy))
+                    BaseDiamondView(
+                        onFirst: context.state.onFirst,
+                        onSecond: context.state.onSecond,
+                        onThird: context.state.onThird,
+                        outs: context.state.outs,
+                        size: 14,
+                        filled: Color(hex: "#F5B700"),
+                        empty: Color.white.opacity(0.28)
+                    )
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
-                teamColumn(abbr: context.attributes.homeAbbr, name: context.attributes.homeName, score: context.state.homeScore, color: context.attributes.homeColorHex)
+                teamColumn(
+                    abbr: context.attributes.homeAbbr,
+                    name: context.attributes.homeName,
+                    score: context.state.homeScore,
+                    color: context.attributes.homeColorHex
+                )
             }
             if !context.state.lastPlay.isEmpty {
                 Text(context.state.lastPlay)
@@ -107,19 +148,22 @@ struct LockScreenLiveActivityView: View {
     }
 
     private func teamColumn(abbr: String, name: String, score: Int, color: String) -> some View {
-        VStack(spacing: 4) {
-            Text(abbr)
-                .font(.caption.weight(.heavy))
-                .padding(8)
-                .background(Color(hex: color), in: Circle())
-                .foregroundStyle(.white)
+        VStack(spacing: 6) {
+            TeamCrest(abbreviation: abbr, colorHex: color, size: 34)
             Text("\(score)")
-                .font(.title.weight(.heavy))
+                .font(.title.weight(.heavy).monospacedDigit())
                 .foregroundStyle(.white)
             Text(name)
-                .font(.caption2)
+                .font(.caption2.weight(.semibold))
                 .foregroundStyle(.white.opacity(0.7))
+                .lineLimit(1)
         }
         .frame(maxWidth: .infinity)
+        .overlay(alignment: .top) {
+            Capsule()
+                .fill(TeamPalette.color(abbreviation: abbr, fallbackHex: color))
+                .frame(width: 28, height: 3)
+                .offset(y: -8)
+        }
     }
 }

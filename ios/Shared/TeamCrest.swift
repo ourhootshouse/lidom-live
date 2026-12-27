@@ -53,26 +53,46 @@ struct TeamCrest: View {
         .accessibilityLabel(accessibilityName)
     }
 
+    private var outerRingWidth: CGFloat {
+        let scaled: CGFloat = size * 0.035
+        return scaled > 0.8 ? scaled : 0.8
+    }
+
+    private var innerRingWidth: CGFloat {
+        let scaled: CGFloat = size * 0.018
+        return scaled > 0.5 ? scaled : 0.5
+    }
+
     private func officialLogo(_ name: String) -> some View {
-        ZStack {
-            Circle()
-                .fill(Color(hex: "#121826"))
-            Image(name)
+        let logo: Image = Image(name)
+        let backdrop: Color = Color(hex: "#121826")
+        let outerRing: Color = Color.white.opacity(0.22)
+        let innerRing: Color = Color.black.opacity(0.18)
+        let logoInset: CGFloat = size * 0.04
+        let innerInset: CGFloat = size * 0.045
+        let shadowRadius: CGFloat = size * 0.10
+        let shadowOffset: CGFloat = size * 0.03
+
+        let badge = ZStack {
+            Circle().fill(backdrop)
+            logo
                 .resizable()
                 .scaledToFit()
-                .padding(size * 0.04)
+                .padding(logoInset)
         }
         .clipShape(Circle())
-        .overlay(
-            Circle()
-                .strokeBorder(Color.white.opacity(0.22), lineWidth: max(0.8, size * 0.035))
-        )
-        .overlay(
-            Circle()
-                .strokeBorder(Color.black.opacity(0.18), lineWidth: max(0.5, size * 0.018))
-                .padding(size * 0.045)
-        )
-        .shadow(color: Color.black.opacity(0.28), radius: size * 0.10, y: size * 0.03)
+
+        let ringed = badge
+            .overlay {
+                Circle().strokeBorder(outerRing, lineWidth: outerRingWidth)
+            }
+            .overlay {
+                Circle()
+                    .strokeBorder(innerRing, lineWidth: innerRingWidth)
+                    .padding(innerInset)
+            }
+
+        return ringed.shadow(color: Color.black.opacity(0.28), radius: shadowRadius, y: shadowOffset)
     }
 
     private var monogram: some View {

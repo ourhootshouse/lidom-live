@@ -35,7 +35,7 @@ struct OnboardingView: View {
                 }
                 .padding()
             }
-            .navigationTitle("LIDOM")
+            .navigationTitle("Pelota Invernal")
         }
     }
 }

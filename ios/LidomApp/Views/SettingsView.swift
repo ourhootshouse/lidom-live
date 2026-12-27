@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var preferences: PreferencesStore
     @EnvironmentObject private var push: PushNotificationManager
+    @ObservedObject private var ads = AdManager.shared
     @State private var showTeamPicker = false
 
     var body: some View {
@@ -17,6 +18,7 @@ struct SettingsView: View {
                     favoriteCard
                     alertsCard
                     liveActivitiesCard
+                    adsCard
                     developerCard
                 }
                 .padding(.horizontal, 16)
@@ -111,6 +113,37 @@ struct SettingsView: View {
             Text("Pin a live game from Scores or Game Detail to follow the inning, bases, and score on the Lock Screen and Dynamic Island.")
                 .font(.subheadline)
                 .foregroundStyle(LidomTheme.muted)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .lidomCard()
+    }
+
+    private var adsCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Ads")
+                .font(.headline)
+                .foregroundStyle(LidomTheme.text)
+            HStack {
+                Text("Mode")
+                    .foregroundStyle(LidomTheme.text)
+                Spacer()
+                Text(ads.modeLabel)
+                    .foregroundStyle(LidomTheme.muted)
+            }
+            .font(.subheadline)
+            Text("Banner ads stay docked above the tab bar. Pop-up ads appear after a few natural navigation actions, with a short cooldown between shows.")
+                .font(.footnote)
+                .foregroundStyle(LidomTheme.muted)
+            Button("Preview Pop-Up Ad") {
+                ads.presentInterstitialNow()
+            }
+            .font(.subheadline.weight(.semibold))
+            if let lastError = ads.lastError {
+                Text(lastError)
+                    .font(.footnote)
+                    .foregroundStyle(LidomTheme.warning)
+            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

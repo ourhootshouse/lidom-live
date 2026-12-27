@@ -1,0 +1,123 @@
+import { createApnsClient, deviceWantsEvent, formatAlertPayload, formatLiveActivityPayload, type ApnsClient } from "./apns";
+import { pruneExpiredCache } from "./cache";
+import {
+  devicesForTeam,
+  getGameState,
+  listLiveGameStates,
+  liveActivitiesForGame,
+  saveGameState,
+} from "./db";
+import { diffGameState, isFinalState, isOutsideActiveGameWindow, liveActivityChanged } from "./diff";
+import type { AppEnv } from "./env";
+import { createMlbFetcher, schedulePath, type MlbFetcher } from "./mlb";
+import { flattenSchedule, snapshotFromScoreGame } from "./normalize";
+import type { GameStateSnapshot } from "./types";
+
+export interface CronResult {
+  skipped: boolean;
+  reason?: string;
+  gamesPolled: number;
+  events: number;
+  alertsSent: number;
+  liveActivitiesSent: number;
+}
+
+export interface CronDeps {
+  now?: Date;
+  mlb?: MlbFetcher;
+  apns?: ApnsClient;
+}
+
+function todayAst(now: Date): string {
+  const ast = new Date(now.getTime() - 4 * 60 * 60 * 1000);
+  return ast.toISOString().slice(0, 10);
+}
+
+export async function runScheduledPoll(env: AppEnv, deps: CronDeps = {}): Promise<CronResult> {
+  const now = deps.now ?? new Date();
+  const liveStates = await listLiveGameStates(env.DB);
+  if (isOutsideActiveGameWindow(now, liveStates)) {
+    return {
+      skipped: true,
+      reason: "outside-active-window",
+      gamesPolled: 0,
+      events: 0,
+      alertsSent: 0,
+      liveActivitiesSent: 0,
+    };
+  }
+
+  const mlb = deps.mlb ?? createMlbFetcher(env);
+  const apns = deps.apns ?? createApnsClient(env);
+  const date = todayAst(now);
+  const schedule = await mlb(schedulePath(env, { date }));
+  const games = flattenSchedule(schedule);
+
+  let events = 0;
+  let alertsSent = 0;
+  let liveActivitiesSent = 0;
+
+  for (const game of games) {
+    const current = snapshotFromScoreGame(game) as GameStateSnapshot;
+    const previous = await getGameState(env.DB, game.gamePk);
+    const gameEvents = diffGameState(previous, current);
+    events += gameEvents.length;
+
+    for (const event of gameEvents) {
+      const teamIds = [event.awayTeamId, event.homeTeamId];
+      const seen = new Set<string>();
+      for (const teamId of teamIds) {
+        const devices = await devicesForTeam(env.DB, teamId);
+        for (const device of devices) {
+          if (seen.has(device.deviceToken)) continue;
+          seen.add(device.deviceToken);
+          if (!deviceWantsEvent(device, event.type)) continue;
+          const result = await apns.sendAlert(device.deviceToken, formatAlertPayload(event), device.sandbox);
+          if (result.ok) alertsSent += 1;
+        }
+      }
+    }
+
+    if (liveActivityChanged(previous, current)) {
+      const activities = await liveActivitiesForGame(env.DB, game.gamePk);
+      const liveEvent = isFinalState(current) ? "end" : "update";
+      if (current.abstractState === "Live" || current.abstractState === "Final" || isFinalState(current)) {
+        for (const activity of activities) {
+          const result = await apns.sendLiveActivity(
+            activity.activityPushToken,
+            formatLiveActivityPayload(current, liveEvent),
+            activity.sandbox,
+          );
+          if (result.ok) liveActivitiesSent += 1;
+        }
+      }
+    }
+
+    await saveGameState(env.DB, current);
+  }
+
+  try {
+    await pruneExpiredCache(env.DB);
+  } catch (error) {
+    console.error(JSON.stringify({ message: "cache prune failed", error: String(error) }));
+  }
+
+  console.log(
+    JSON.stringify({
+      message: "lidom cron poll",
+      date,
+      gamesPolled: games.length,
+      events,
+      alertsSent,
+      liveActivitiesSent,
+    }),
+  );
+
+  return {
+    skipped: false,
+    gamesPolled: games.length,
+    events,
+    alertsSent,
+    liveActivitiesSent,
+  };
+}

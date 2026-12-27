@@ -1,0 +1,31 @@
+name = "lidom-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-27"
+compatibility_flags = ["nodejs_compat"]
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.05
+
+[triggers]
+crons = ["* * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lidom-db"
+database_id = "9769231a-7d0d-4885-8880-757e845611b3"
+migrations_dir = "migrations"
+
+[vars]
+MLB_STATS_BASE = "https://statsapi.mlb.com/api/v1"
+LIDOM_SPORT_ID = "17"
+LIDOM_LEAGUE_ID = "131"
+DEFAULT_SEASON = "2026"
+APNS_BUNDLE_ID = "com.ourhootshouse.lidom"

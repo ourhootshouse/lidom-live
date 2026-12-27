@@ -1,0 +1,69 @@
+import Foundation
+import Combine
+
+@MainActor
+final class PreferencesStore: ObservableObject {
+    @Published var favoriteTeamId: Int? {
+        didSet { persist() }
+    }
+    @Published var hasCompletedOnboarding: Bool {
+        didSet { persist() }
+    }
+    @Published var backendURL: String {
+        didSet { persist() }
+    }
+    @Published var useMockData: Bool {
+        didSet { persist() }
+    }
+    @Published var alertGameStart: Bool {
+        didSet { persist() }
+    }
+    @Published var alertScoreChanges: Bool {
+        didSet { persist() }
+    }
+    @Published var alertFinalScore: Bool {
+        didSet { persist() }
+    }
+    @Published var deviceToken: String? {
+        didSet { persist() }
+    }
+
+    private let defaults = AppGroup.defaults
+
+    init() {
+        let storedTeam = defaults.object(forKey: PreferenceKey.favoriteTeamId) as? Int
+        favoriteTeamId = storedTeam
+        hasCompletedOnboarding = defaults.bool(forKey: PreferenceKey.hasCompletedOnboarding)
+        backendURL = defaults.string(forKey: PreferenceKey.backendURL) ?? AppConfig.defaultBackendURL
+        useMockData = defaults.bool(forKey: PreferenceKey.useMockData)
+        alertGameStart = defaults.object(forKey: PreferenceKey.alertGameStart) as? Bool ?? true
+        alertScoreChanges = defaults.object(forKey: PreferenceKey.alertScoreChanges) as? Bool ?? true
+        alertFinalScore = defaults.object(forKey: PreferenceKey.alertFinalScore) as? Bool ?? true
+        deviceToken = defaults.string(forKey: PreferenceKey.deviceToken)
+    }
+
+    var favoriteTeam: Team? {
+        guard let favoriteTeamId else { return nil }
+        return MockData.team(favoriteTeamId)
+    }
+
+    func completeOnboarding(teamId: Int) {
+        favoriteTeamId = teamId
+        hasCompletedOnboarding = true
+    }
+
+    private func persist() {
+        if let favoriteTeamId {
+            defaults.set(favoriteTeamId, forKey: PreferenceKey.favoriteTeamId)
+        }
+        defaults.set(hasCompletedOnboarding, forKey: PreferenceKey.hasCompletedOnboarding)
+        defaults.set(backendURL, forKey: PreferenceKey.backendURL)
+        defaults.set(useMockData, forKey: PreferenceKey.useMockData)
+        defaults.set(alertGameStart, forKey: PreferenceKey.alertGameStart)
+        defaults.set(alertScoreChanges, forKey: PreferenceKey.alertScoreChanges)
+        defaults.set(alertFinalScore, forKey: PreferenceKey.alertFinalScore)
+        if let deviceToken {
+            defaults.set(deviceToken, forKey: PreferenceKey.deviceToken)
+        }
+    }
+}

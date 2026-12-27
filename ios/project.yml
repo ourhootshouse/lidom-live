@@ -1,0 +1,95 @@
+name: Lidom
+options:
+  bundleIdPrefix: com.ourhootshouse
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 1.0.0
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: 35D764JJVH
+targets:
+  LidomApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: LidomApp
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ourhootshouse.lidom
+        PRODUCT_NAME: Lidom
+        INFOPLIST_FILE: LidomApp/Info.plist
+        CODE_SIGN_ENTITLEMENTS: LidomApp/LidomApp.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: false
+      configs:
+        Release:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "Apple Distribution"
+          DEVELOPMENT_TEAM: 35D764JJVH
+          PROVISIONING_PROFILE_SPECIFIER: "LIDOM App Store"
+    entitlements:
+      path: LidomApp/LidomApp.entitlements
+      properties:
+        aps-environment: production
+    info:
+      path: LidomApp/Info.plist
+      properties:
+        CFBundleDisplayName: LIDOM
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSSupportsLiveActivities: true
+        NSSupportsLiveActivitiesFrequentUpdates: true
+        UIBackgroundModes:
+          - remote-notification
+        ITSAppUsesNonExemptEncryption: false
+    dependencies:
+      - target: LidomLiveActivityExtension
+        embed: true
+        codeSign: true
+  LidomLiveActivityExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: LidomLiveActivityExtension
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ourhootshouse.lidom.LiveActivity
+        PRODUCT_NAME: LidomLiveActivityExtension
+        INFOPLIST_FILE: LidomLiveActivityExtension/Info.plist
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
+        SKIP_INSTALL: true
+        GENERATE_INFOPLIST_FILE: false
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+      configs:
+        Release:
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: "Apple Distribution"
+          DEVELOPMENT_TEAM: 35D764JJVH
+          PROVISIONING_PROFILE_SPECIFIER: "LIDOM LiveActivity App Store"
+    info:
+      path: LidomLiveActivityExtension/Info.plist
+      properties:
+        CFBundleDisplayName: LIDOM Live
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

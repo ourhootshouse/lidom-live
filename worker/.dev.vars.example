@@ -1,0 +1,5 @@
+# Copy to .dev.vars for local APNs testing. Never commit real keys.
+APNS_KEY=
+APNS_KEY_ID=
+APNS_TEAM_ID=
+APNS_BUNDLE_ID=com.lidom.app

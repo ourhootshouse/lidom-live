@@ -1,0 +1,294 @@
+import Foundation
+
+struct Team: Codable, Identifiable, Hashable {
+    let id: Int
+    let mlbTeamId: Int?
+    let name: String
+    let shortName: String
+    let abbreviation: String
+    let locationName: String?
+    let stadium: String?
+    let primaryColor: String
+    let secondaryColor: String
+    let accentColor: String?
+}
+
+struct TeamsResponse: Codable {
+    let season: String
+    let teams: [Team]
+}
+
+struct ProbablePitcher: Codable, Hashable {
+    let id: Int
+    let fullName: String
+}
+
+struct LinescoreInning: Codable, Hashable {
+    let num: Int
+    let away: Int?
+    let home: Int?
+}
+
+struct SideTotals: Codable, Hashable {
+    let runs: Int
+    let hits: Int
+    let errors: Int
+}
+
+struct LinescoreState: Codable, Hashable {
+    let currentInning: Int?
+    let currentInningOrdinal: String?
+    let inningState: String?
+    let isTopInning: Bool?
+    let outs: Int?
+    let balls: Int?
+    let strikes: Int?
+    let onFirst: Bool
+    let onSecond: Bool
+    let onThird: Bool
+    let scheduledInnings: Int
+    let innings: [LinescoreInning]
+    let away: SideTotals
+    let home: SideTotals
+}
+
+struct ScoreTeam: Codable, Hashable {
+    let id: Int
+    let name: String
+    let shortName: String
+    let abbreviation: String
+    let primaryColor: String
+    let secondaryColor: String
+    let score: Int?
+    let probablePitcher: ProbablePitcher?
+}
+
+struct ScoreGame: Codable, Identifiable, Hashable {
+    var id: Int { gamePk }
+    let gamePk: Int
+    let gameType: String
+    let gameTypeLabel: String
+    let status: String
+    let abstractState: String
+    let detailedState: String
+    let startTime: String
+    let officialDate: String
+    let venue: String?
+    let seriesDescription: String?
+    let away: ScoreTeam
+    let home: ScoreTeam
+    let linescore: LinescoreState?
+
+    var isLive: Bool { abstractState == "Live" }
+    var isFinal: Bool { abstractState == "Final" }
+}
+
+struct ScoresResponse: Codable {
+    let date: String
+    let live: Bool
+    let games: [ScoreGame]
+}
+
+struct BoxscoreBatter: Codable, Identifiable, Hashable {
+    let id: Int
+    let name: String
+    let jerseyNumber: String?
+    let position: String?
+    let battingOrder: String?
+    let summary: String?
+    let atBats: Int
+    let runs: Int
+    let hits: Int
+    let rbi: Int
+    let walks: Int
+    let strikeouts: Int
+    let avg: String?
+}
+
+struct BoxscorePitcher: Codable, Identifiable, Hashable {
+    let id: Int
+    let name: String
+    let jerseyNumber: String?
+    let summary: String?
+    let inningsPitched: String
+    let hits: Int
+    let runs: Int
+    let earnedRuns: Int
+    let walks: Int
+    let strikeouts: Int
+    let era: String?
+    let pitches: Int?
+}
+
+struct TeamSummary: Codable, Hashable {
+    let id: Int
+    let name: String
+    let shortName: String
+    let abbreviation: String
+    let primaryColor: String
+    let secondaryColor: String
+}
+
+struct BattingTotals: Codable, Hashable {
+    let runs: Int
+    let hits: Int
+    let rbi: Int
+    let walks: Int
+    let strikeouts: Int
+    let avg: String?
+}
+
+struct PitchingTotals: Codable, Hashable {
+    let inningsPitched: String
+    let hits: Int
+    let runs: Int
+    let earnedRuns: Int
+    let walks: Int
+    let strikeouts: Int
+    let era: String?
+}
+
+struct BoxscoreTeam: Codable, Hashable {
+    let team: TeamSummary
+    let batting: [BoxscoreBatter]
+    let pitching: [BoxscorePitcher]
+    let battingTotals: BattingTotals
+    let pitchingTotals: PitchingTotals
+}
+
+struct BoxscorePair: Codable, Hashable {
+    let away: BoxscoreTeam
+    let home: BoxscoreTeam
+}
+
+struct PlayByPlayItem: Codable, Identifiable, Hashable {
+    var id: Int { atBatIndex }
+    let atBatIndex: Int
+    let inning: Int
+    let halfInning: String
+    let isTopInning: Bool
+    let event: String?
+    let description: String
+    let isScoringPlay: Bool
+    let awayScore: Int
+    let homeScore: Int
+    let outs: Int?
+    let batter: String?
+    let pitcher: String?
+}
+
+struct DetailSide: Codable, Hashable {
+    let id: Int
+    let name: String
+    let shortName: String
+    let abbreviation: String
+    let primaryColor: String
+    let secondaryColor: String
+    let score: Int?
+}
+
+struct GameDetail: Codable, Hashable {
+    let gamePk: Int
+    let gameType: String
+    let gameTypeLabel: String
+    let status: String
+    let abstractState: String
+    let detailedState: String
+    let startTime: String?
+    let officialDate: String?
+    let venue: String?
+    let away: DetailSide
+    let home: DetailSide
+    let linescore: LinescoreState?
+    let boxscore: BoxscorePair?
+    let plays: [PlayByPlayItem]
+    let lastPlay: String?
+}
+
+struct StandingRow: Codable, Identifiable, Hashable {
+    var id: Int { teamId }
+    let rank: Int
+    let teamId: Int
+    let name: String
+    let shortName: String
+    let abbreviation: String
+    let wins: Int
+    let losses: Int
+    let pct: String
+    let gamesBack: String
+    let lastTen: String
+    let streak: String
+    let runDifferential: Int
+    let runsScored: Int
+    let runsAllowed: Int
+    let gamesPlayed: Int
+}
+
+struct StandingsResponse: Codable {
+    let season: String
+    let regularSeason: [StandingRow]
+    let roundRobin: [StandingRow]
+    let roundRobinSource: String
+}
+
+struct ScheduleResponse: Codable {
+    let startDate: String
+    let endDate: String
+    let teamId: Int?
+    let games: [ScoreGame]
+}
+
+struct RosterPlayer: Codable, Identifiable, Hashable {
+    let id: Int
+    let fullName: String
+    let jerseyNumber: String?
+    let position: String
+    let positionName: String
+    let positionType: String
+    let group: String
+    let status: String?
+}
+
+struct RosterGroup: Codable, Hashable {
+    let name: String
+    let players: [RosterPlayer]
+}
+
+struct RosterResponse: Codable {
+    let teamId: Int
+    let season: String
+    let team: TeamSummary
+    let groups: [RosterGroup]
+}
+
+enum DateFormatting {
+    static let isoDay: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "America/Santo_Domingo")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
+    static func parseISO(_ value: String) -> Date? {
+        let withFraction = ISO8601DateFormatter()
+        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = withFraction.date(from: value) { return date }
+        let basic = ISO8601DateFormatter()
+        basic.formatOptions = [.withInternetDateTime]
+        return basic.date(from: value)
+    }
+
+    static func localTime(_ iso: String) -> String {
+        guard let date = parseISO(iso) else { return iso }
+        let formatter = DateFormatter()
+        formatter.timeStyle = .short
+        formatter.dateStyle = .none
+        return formatter.string(from: date)
+    }
+
+    static func todayAST() -> String {
+        isoDay.string(from: Date())
+    }
+}

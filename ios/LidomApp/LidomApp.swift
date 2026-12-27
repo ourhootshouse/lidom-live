@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct LidomApp: App {
     @UIApplicationDelegateAdaptor(LidomAppDelegate.self) private var appDelegate
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var preferences = PreferencesStore()
     @StateObject private var push: PushNotificationManager
     @StateObject private var liveActivities: LiveActivityManager
@@ -21,17 +22,29 @@ struct LidomApp: App {
                 .environmentObject(preferences)
                 .environmentObject(push)
                 .environmentObject(liveActivities)
+                .environmentObject(AdManager.shared)
                 .tint(LidomTheme.accent)
                 .onAppear {
                     push.attach(preferences: preferences)
                     liveActivities.attach(preferences: preferences)
                     LidomAppDelegate.pushManager = push
                     api.configure(baseURLString: preferences.backendURL, useMockData: preferences.useMockData)
+                    AdManager.shared.start()
                 }
                 .task {
                     await push.refreshStatus()
                     if preferences.hasCompletedOnboarding {
                         await push.requestAuthorizationAndRegister()
+                    }
+                }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active {
+                        AdManager.shared.handleBecameActive(onboardingComplete: preferences.hasCompletedOnboarding)
+                    }
+                }
+                .onChange(of: preferences.hasCompletedOnboarding) { _, completed in
+                    if completed {
+                        AdManager.shared.handleBecameActive(onboardingComplete: true)
                     }
                 }
         }

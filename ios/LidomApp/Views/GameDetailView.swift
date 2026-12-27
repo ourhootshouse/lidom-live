@@ -47,7 +47,20 @@ struct GameDetailView: View {
         .navigationTitle(model.detail.map { "\($0.away.abbreviation) @ \($0.home.abbreviation)" } ?? "Game")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .task { await model.load(preferences: preferences) }
+        .toolbar(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            AdBannerDock()
+        }
+        .onAppear {
+            AdManager.shared.suppressRootBanner = true
+        }
+        .task {
+            AdManager.shared.maybePresentInterstitial(from: "game_detail")
+            await model.load(preferences: preferences)
+        }
+        .onDisappear {
+            AdManager.shared.suppressRootBanner = false
+        }
         .refreshable { await model.load(preferences: preferences) }
     }
 

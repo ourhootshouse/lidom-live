@@ -101,6 +101,16 @@ Shared App Group: `group.com.lidom.app`. Bundle ID: `com.lidom.app`.
 
 First launch asks for a favorite team (stored in the App Group). In **Settings**, set the Cloudflare Worker URL after deploy. The default placeholder is `https://lidom-api.workers.dev`. Enable **Use mock preview data** to browse without a backend.
 
+### AdMob ads
+
+The iOS app ships with Google's official **test** AdMob IDs so TestFlight builds can show banners and interstitial pop-ups immediately. Before an App Store release, replace these three keys in `ios/project.yml` (XcodeGen regenerates `ios/LidomApp/Info.plist` from that file):
+
+1. `GADApplicationIdentifier` — AdMob App ID (`ca-app-pub-xxxxxxxxxxxxxxxx~yyyyyyyyyy`)
+2. `AdMobBannerUnitID` — banner ad unit ID
+3. `AdMobInterstitialUnitID` — interstitial ad unit ID
+
+Keep `ios/LidomApp/Info.plist` in sync with those values. Google Mobile Ads is linked only to `LidomApp`, not the Live Activity extension.
+
 On a device:
 
 1. Enable Push Notifications and Live Activities for the App ID.

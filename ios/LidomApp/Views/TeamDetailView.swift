@@ -46,6 +46,7 @@ struct TeamDetailView: View {
             GameDetailView(gamePk: route.gamePk, api: api, previewGame: model.games.first { $0.gamePk == route.gamePk })
         }
         .task {
+            AdManager.shared.maybePresentInterstitial(from: "team_detail")
             await rosterModel.load(teamId: model.team.id, preferences: preferences)
             await model.load(preferences: preferences)
         }

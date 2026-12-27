@@ -15,217 +15,496 @@ struct GameDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if let detail = model.detail {
-                    header(detail)
+                    hero(detail)
                     pinButton(detail)
-                    Picker("Tab", selection: $model.tab) {
-                        ForEach(GameDetailViewModel.Tab.allCases) { tab in
-                            Text(tab.rawValue).tag(tab)
-                        }
-                    }
-                    .pickerStyle(.segmented)
+                    PillSegmentedControl(
+                        options: GameDetailViewModel.Tab.allCases,
+                        selection: $model.tab,
+                        title: { $0.rawValue }
+                    )
 
                     switch model.tab {
-                    case .summary:
-                        summary(detail)
-                    case .boxscore:
-                        boxscore(detail)
+                    case .boxScore:
+                        boxScore(detail)
                     case .plays:
                         plays(detail)
+                    case .matchup:
+                        matchup(detail)
                     }
                 } else if model.isLoading {
-                    ProgressView().tint(.white).frame(maxWidth: .infinity).padding()
+                    VStack(spacing: 12) {
+                        SkeletonBlock(height: 180, radius: 24)
+                        ScoreCardSkeleton()
+                    }
                 }
                 if let errorMessage = model.errorMessage {
-                    Text(errorMessage).font(.footnote).foregroundStyle(.orange)
+                    Text(errorMessage).font(.footnote).foregroundStyle(LidomTheme.warning)
                 }
             }
-            .padding()
+            .padding(16)
         }
-        .background(LidomTheme.background.ignoresSafeArea())
+        .lidomScreenBackground()
         .navigationTitle(model.detail.map { "\($0.away.abbreviation) @ \($0.home.abbreviation)" } ?? "Game")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
         .task { await model.load(preferences: preferences) }
         .refreshable { await model.load(preferences: preferences) }
     }
 
-    private func header(_ detail: GameDetail) -> some View {
-        VStack(spacing: 12) {
+    private func hero(_ detail: GameDetail) -> some View {
+        let awayColor = TeamPalette.color(id: detail.away.id, fallbackHex: detail.away.primaryColor)
+        let homeColor = TeamPalette.color(id: detail.home.id, fallbackHex: detail.home.primaryColor)
+        return VStack(spacing: 16) {
             HStack {
-                teamHeader(detail.away)
-                VStack {
-                    Text(detail.detailedState).font(.caption.weight(.bold)).foregroundStyle(LidomTheme.muted)
+                GameTypeBadge(label: detail.gameTypeLabel)
+                Spacer()
+                if detail.abstractState == "Live" {
+                    LiveStatusPill()
+                } else if detail.abstractState == "Final" {
+                    FinalStatusPill()
+                } else if let start = detail.startTime {
+                    TimeStatusPill(text: DateFormatting.localTime(start))
+                }
+            }
+
+            HStack(alignment: .center) {
+                teamHero(detail.away, score: detail.away.score)
+                VStack(spacing: 8) {
                     if let linescore = detail.linescore, detail.abstractState == "Live" {
-                        Text("\((linescore.isTopInning ?? true) ? "Top" : "Bot") \(linescore.currentInning ?? 0)")
-                        Text("\(linescore.outs ?? 0) out · \(linescore.balls ?? 0)-\(linescore.strikes ?? 0)")
-                            .font(.caption)
-                        BaseDiamond(onFirst: linescore.onFirst, onSecond: linescore.onSecond, onThird: linescore.onThird)
+                        Text("\((linescore.isTopInning ?? true) ? "▲" : "▼") \(linescore.currentInningOrdinal ?? "\(linescore.currentInning ?? 0)")")
+                            .font(.caption.weight(.heavy).monospacedDigit())
+                            .foregroundStyle(.white)
+                        BaseDiamondView(
+                            onFirst: linescore.onFirst,
+                            onSecond: linescore.onSecond,
+                            onThird: linescore.onThird,
+                            outs: linescore.outs ?? 0,
+                            size: 16,
+                            filled: Color(hex: "#F5B700"),
+                            empty: Color.white.opacity(0.28)
+                        )
+                        HStack(spacing: 10) {
+                            CountDots(label: "B", filled: linescore.balls ?? 0, total: 4, color: .white, labelColor: .white.opacity(0.75), emptyColor: .white.opacity(0.28))
+                            CountDots(label: "S", filled: linescore.strikes ?? 0, total: 3, color: .white, labelColor: .white.opacity(0.75), emptyColor: .white.opacity(0.28))
+                            CountDots(label: "O", filled: linescore.outs ?? 0, total: 3, color: Color(hex: "#F5B700"), labelColor: .white.opacity(0.75), emptyColor: .white.opacity(0.28))
+                        }
+                    } else {
+                        Text(detail.detailedState.uppercased())
+                            .font(.caption.weight(.heavy))
+                            .foregroundStyle(.white.opacity(0.8))
                     }
                 }
-                .foregroundStyle(.white)
-                teamHeader(detail.home)
+                .frame(maxWidth: .infinity)
+                teamHero(detail.home, score: detail.home.score)
             }
-            if let venue = detail.venue {
-                Text(venue).font(.caption).foregroundStyle(LidomTheme.muted)
+
+            HStack(spacing: 8) {
+                if let date = detail.officialDate {
+                    Label(DateFormatting.mediumDate(date), systemImage: "calendar")
+                }
+                if let venue = detail.venue {
+                    Label(venue, systemImage: "mappin.and.ellipse")
+                        .lineLimit(1)
+                }
             }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.white.opacity(0.78))
         }
-        .padding()
-        .background(LidomTheme.card, in: RoundedRectangle(cornerRadius: 16))
+        .padding(18)
+        .background(
+            LinearGradient(
+                colors: [awayColor, Color(hex: "#0B0F17").opacity(0.35), homeColor],
+                startPoint: .leading,
+                endPoint: .trailing
+            ),
+            in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+        )
     }
 
-    private func teamHeader(_ team: DetailSide) -> some View {
-        VStack {
-            TeamBadge(abbreviation: team.abbreviation, colorHex: team.primaryColor, size: 44)
-            Text(team.abbreviation).font(.headline).foregroundStyle(.white)
-            Text(team.score.map(String.init) ?? "–")
-                .font(.largeTitle.bold())
+    private func teamHero(_ team: DetailSide, score: Int?) -> some View {
+        VStack(spacing: 8) {
+            TeamCrest(abbreviation: team.abbreviation, teamId: team.id, colorHex: team.primaryColor, size: 52)
+            Text(team.shortName)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(.white)
+            Text(score.map(String.init) ?? "–")
+                .font(.system(size: 42, weight: .heavy, design: .rounded).monospacedDigit())
                 .foregroundStyle(.white)
         }
         .frame(maxWidth: .infinity)
     }
 
     private func pinButton(_ detail: GameDetail) -> some View {
-        Button {
-            Task {
-                let game = previewGame ?? ScoreGame(
-                    gamePk: detail.gamePk,
-                    gameType: detail.gameType,
-                    gameTypeLabel: detail.gameTypeLabel,
-                    status: detail.status,
-                    abstractState: detail.abstractState,
-                    detailedState: detail.detailedState,
-                    startTime: detail.startTime ?? "",
-                    officialDate: detail.officialDate ?? "",
-                    venue: detail.venue,
-                    seriesDescription: nil,
-                    away: ScoreTeam(id: detail.away.id, name: detail.away.name, shortName: detail.away.shortName, abbreviation: detail.away.abbreviation, primaryColor: detail.away.primaryColor, secondaryColor: detail.away.secondaryColor, score: detail.away.score, probablePitcher: nil),
-                    home: ScoreTeam(id: detail.home.id, name: detail.home.name, shortName: detail.home.shortName, abbreviation: detail.home.abbreviation, primaryColor: detail.home.primaryColor, secondaryColor: detail.home.secondaryColor, score: detail.home.score, probablePitcher: nil),
-                    linescore: detail.linescore
-                )
-                await liveActivities.toggle(game: game)
-            }
+        let pinned = liveActivities.isPinned(gamePk: detail.gamePk)
+        return Button {
+            Task { await liveActivities.toggle(game: scoreGame(from: detail)) }
         } label: {
-            Label(
-                liveActivities.isPinned(gamePk: detail.gamePk) ? "Unpin Live Activity" : "Pin Live Activity",
-                systemImage: liveActivities.isPinned(gamePk: detail.gamePk) ? "pin.slash" : "pin.fill"
-            )
+            HStack(spacing: 8) {
+                Image(systemName: pinned ? "pin.slash.fill" : "lock.iphone")
+                Text(pinned ? "Unpin from Lock Screen" : "Pin to Lock Screen")
+                    .font(.headline)
+            }
             .frame(maxWidth: .infinity)
-            .padding()
-            .background(LidomTheme.accent, in: RoundedRectangle(cornerRadius: 12))
-            .foregroundStyle(.white)
+            .padding(.vertical, 14)
+            .foregroundStyle(pinned ? LidomTheme.text : Color.white)
+            .background(pinned ? LidomTheme.cardAlt : LidomTheme.live, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder
-    private func summary(_ detail: GameDetail) -> some View {
+    private func boxScore(_ detail: GameDetail) -> some View {
         if let linescore = detail.linescore {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Linescore").font(.headline).foregroundStyle(.white)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    Grid(alignment: .center, horizontalSpacing: 10, verticalSpacing: 8) {
-                        GridRow {
-                            Text("").frame(width: 36, alignment: .leading)
-                            ForEach(linescore.innings, id: \.num) { inning in
-                                Text("\(inning.num)").font(.caption.weight(.bold)).foregroundStyle(LidomTheme.muted)
-                            }
-                            Text("R").font(.caption.weight(.bold))
-                            Text("H").font(.caption.weight(.bold))
-                            Text("E").font(.caption.weight(.bold))
+            linescoreCard(detail, linescore: linescore)
+        } else {
+            EmptyStateCard(
+                icon: "tablecells",
+                title: "Linescore pending",
+                message: "The box score fills in after first pitch."
+            )
+        }
+
+        if let boxscore = detail.boxscore {
+            PillSegmentedControl(
+                options: [false, true],
+                selection: $model.boxTeamIsHome,
+                title: { $0 ? detail.home.abbreviation : detail.away.abbreviation }
+            )
+            battingTable(model.boxTeamIsHome ? boxscore.home : boxscore.away)
+            pitchingTable(model.boxTeamIsHome ? boxscore.home : boxscore.away)
+        } else if detail.linescore != nil {
+            EmptyStateCard(
+                icon: "person.3",
+                title: "Player stats pending",
+                message: "Batting and pitching tables appear once the box score is posted."
+            )
+        }
+    }
+
+    private func linescoreCard(_ detail: GameDetail, linescore: LinescoreState) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Linescore")
+                .font(.headline)
+                .foregroundStyle(LidomTheme.text)
+            ScrollView(.horizontal, showsIndicators: false) {
+                Grid(alignment: .center, horizontalSpacing: 12, verticalSpacing: 8) {
+                    GridRow {
+                        Text("").frame(width: 40, alignment: .leading)
+                        ForEach(linescore.innings, id: \.num) { inning in
+                            Text("\(inning.num)")
+                                .font(.caption.weight(.bold).monospacedDigit())
+                                .foregroundStyle(LidomTheme.muted)
+                                .frame(minWidth: 16)
                         }
-                        .foregroundStyle(.white)
-                        linescoreRow(detail.away.abbreviation, innings: linescore.innings.map(\.away), totals: linescore.away)
-                        linescoreRow(detail.home.abbreviation, innings: linescore.innings.map(\.home), totals: linescore.home)
+                        Text("R").font(.caption.weight(.heavy)).foregroundStyle(LidomTheme.text)
+                        Text("H").font(.caption.weight(.heavy)).foregroundStyle(LidomTheme.text)
+                        Text("E").font(.caption.weight(.heavy)).foregroundStyle(LidomTheme.text)
                     }
-                }
-                if let lastPlay = detail.lastPlay {
-                    Text(lastPlay).font(.subheadline).foregroundStyle(LidomTheme.muted)
+                    linescoreRow(detail.away.abbreviation, innings: linescore.innings.map(\.away), totals: linescore.away)
+                    linescoreRow(detail.home.abbreviation, innings: linescore.innings.map(\.home), totals: linescore.home)
                 }
             }
-            .padding()
-            .background(LidomTheme.card, in: RoundedRectangle(cornerRadius: 16))
-        } else {
-            Text("Linescore will appear once the game starts.")
-                .foregroundStyle(LidomTheme.muted)
+            if let lastPlay = detail.lastPlay {
+                Text(lastPlay)
+                    .font(.subheadline)
+                    .foregroundStyle(LidomTheme.muted)
+            }
         }
+        .padding(16)
+        .lidomCard()
     }
 
     private func linescoreRow(_ abbr: String, innings: [Int?], totals: SideTotals) -> some View {
         GridRow {
-            Text(abbr).font(.caption.weight(.bold)).frame(width: 36, alignment: .leading)
+            Text(abbr)
+                .font(.caption.weight(.heavy))
+                .foregroundStyle(LidomTheme.text)
+                .frame(width: 40, alignment: .leading)
             ForEach(Array(innings.enumerated()), id: \.offset) { _, runs in
-                Text(runs.map(String.init) ?? "–").font(.caption.monospacedDigit())
+                Text(runs.map(String.init) ?? "–")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(LidomTheme.text)
+                    .frame(minWidth: 16)
             }
-            Text("\(totals.runs)").font(.caption.weight(.bold))
-            Text("\(totals.hits)").font(.caption.weight(.bold))
-            Text("\(totals.errors)").font(.caption.weight(.bold))
-        }
-        .foregroundStyle(.white)
-    }
-
-    @ViewBuilder
-    private func boxscore(_ detail: GameDetail) -> some View {
-        if let boxscore = detail.boxscore {
-            boxTeam(boxscore.away)
-            boxTeam(boxscore.home)
-        } else {
-            Text("Boxscore is not available yet.").foregroundStyle(LidomTheme.muted)
+            Text("\(totals.runs)").font(.caption.weight(.heavy).monospacedDigit()).foregroundStyle(LidomTheme.text)
+            Text("\(totals.hits)").font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(LidomTheme.muted)
+            Text("\(totals.errors)").font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(LidomTheme.muted)
         }
     }
 
-    private func boxTeam(_ team: BoxscoreTeam) -> some View {
+    private func battingTable(_ team: BoxscoreTeam) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(team.team.name).font(.headline).foregroundStyle(.white)
-            Text("Batting").font(.subheadline.weight(.bold)).foregroundStyle(LidomTheme.muted)
+            Text("Batting")
+                .font(.headline)
+                .foregroundStyle(LidomTheme.text)
+            statHeader(["AB", "R", "H", "RBI", "BB", "SO", "AVG"])
             ForEach(team.batting) { batter in
-                HStack {
-                    Text("\(batter.name) \(batter.position ?? "")")
-                    Spacer()
-                    Text("\(batter.hits)-\(batter.atBats)  RBI \(batter.rbi)")
-                        .font(.caption.monospacedDigit())
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(batter.name)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(LidomTheme.text)
+                            .lineLimit(1)
+                        Text([batter.jerseyNumber.map { "#\($0)" }, batter.position].compactMap { $0 }.joined(separator: " · "))
+                            .font(.caption2)
+                            .foregroundStyle(LidomTheme.muted)
+                    }
+                    Spacer(minLength: 8)
+                    statCells([
+                        "\(batter.atBats)", "\(batter.runs)", "\(batter.hits)", "\(batter.rbi)",
+                        "\(batter.walks)", "\(batter.strikeouts)", batter.avg ?? "—"
+                    ])
                 }
-                .foregroundStyle(.white)
-                .font(.subheadline)
             }
-            Text("Pitching").font(.subheadline.weight(.bold)).foregroundStyle(LidomTheme.muted)
-            ForEach(team.pitching) { pitcher in
-                HStack {
-                    Text(pitcher.name)
-                    Spacer()
-                    Text("\(pitcher.inningsPitched) IP  \(pitcher.earnedRuns) ER  \(pitcher.strikeouts) K")
-                        .font(.caption.monospacedDigit())
-                }
-                .foregroundStyle(.white)
-                .font(.subheadline)
+            Divider().overlay(LidomTheme.hairline)
+            HStack {
+                Text("Totals").font(.caption.weight(.heavy)).foregroundStyle(LidomTheme.muted)
+                Spacer()
+                statCells([
+                    "", "\(team.battingTotals.runs)", "\(team.battingTotals.hits)", "\(team.battingTotals.rbi)",
+                    "\(team.battingTotals.walks)", "\(team.battingTotals.strikeouts)", team.battingTotals.avg ?? "—"
+                ])
             }
         }
-        .padding()
-        .background(LidomTheme.card, in: RoundedRectangle(cornerRadius: 16))
+        .padding(16)
+        .lidomCard()
+    }
+
+    private func pitchingTable(_ team: BoxscoreTeam) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Pitching")
+                .font(.headline)
+                .foregroundStyle(LidomTheme.text)
+            statHeader(["IP", "H", "R", "ER", "BB", "SO", "ERA"])
+            ForEach(team.pitching) { pitcher in
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(pitcher.name)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(LidomTheme.text)
+                            .lineLimit(1)
+                        if let summary = pitcher.summary {
+                            Text(summary)
+                                .font(.caption2)
+                                .foregroundStyle(LidomTheme.muted)
+                                .lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength: 8)
+                    statCells([
+                        pitcher.inningsPitched, "\(pitcher.hits)", "\(pitcher.runs)", "\(pitcher.earnedRuns)",
+                        "\(pitcher.walks)", "\(pitcher.strikeouts)", pitcher.era ?? "—"
+                    ])
+                }
+            }
+            Divider().overlay(LidomTheme.hairline)
+            HStack {
+                Text("Totals").font(.caption.weight(.heavy)).foregroundStyle(LidomTheme.muted)
+                Spacer()
+                statCells([
+                    team.pitchingTotals.inningsPitched, "\(team.pitchingTotals.hits)", "\(team.pitchingTotals.runs)",
+                    "\(team.pitchingTotals.earnedRuns)", "\(team.pitchingTotals.walks)", "\(team.pitchingTotals.strikeouts)",
+                    team.pitchingTotals.era ?? "—"
+                ])
+            }
+        }
+        .padding(16)
+        .lidomCard()
+    }
+
+    private func statHeader(_ labels: [String]) -> some View {
+        HStack {
+            Spacer()
+            ForEach(labels, id: \.self) { label in
+                Text(label)
+                    .font(.caption2.weight(.heavy))
+                    .foregroundStyle(LidomTheme.faint)
+                    .frame(width: 32, alignment: .trailing)
+            }
+        }
+    }
+
+    private func statCells(_ values: [String]) -> some View {
+        HStack(spacing: 0) {
+            ForEach(Array(values.enumerated()), id: \.offset) { _, value in
+                Text(value)
+                    .font(.caption.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(LidomTheme.text)
+                    .frame(width: 32, alignment: .trailing)
+            }
+        }
     }
 
     private func plays(_ detail: GameDetail) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(detail.plays.reversed()) { play in
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("\(play.isTopInning ? "Top" : "Bot") \(play.inning)")
-                            .font(.caption.weight(.bold))
-                        if play.isScoringPlay {
-                            Text("SCORE").font(.caption2.weight(.heavy)).foregroundStyle(LidomTheme.live)
-                        }
-                        Spacer()
-                        Text("\(play.awayScore)-\(play.homeScore)")
-                            .font(.caption.monospacedDigit())
-                    }
-                    .foregroundStyle(LidomTheme.muted)
-                    Text(play.description).foregroundStyle(.white)
-                }
-                .padding(.vertical, 6)
-            }
+        let grouped = Dictionary(grouping: detail.plays) { play in
+            "\(play.inning)-\(play.isTopInning ? "T" : "B")"
+        }
+        let keys = grouped.keys.sorted { lhs, rhs in
+            inningSortKey(lhs) > inningSortKey(rhs)
+        }
+
+        return VStack(alignment: .leading, spacing: 12) {
             if detail.plays.isEmpty {
-                Text("Play-by-play will appear after first pitch.")
-                    .foregroundStyle(LidomTheme.muted)
+                EmptyStateCard(
+                    icon: "text.alignleft",
+                    title: "No plays yet",
+                    message: "Play-by-play appears after first pitch."
+                )
+            } else {
+                ForEach(keys, id: \.self) { key in
+                    let items = (grouped[key] ?? []).sorted { $0.atBatIndex > $1.atBatIndex }
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(inningTitle(items.first))
+                            .font(.caption.weight(.heavy))
+                            .tracking(0.6)
+                            .foregroundStyle(LidomTheme.muted)
+                        ForEach(items) { play in
+                            playCard(play)
+                        }
+                    }
+                }
             }
         }
-        .padding()
-        .background(LidomTheme.card, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func playCard(_ play: PlayByPlayItem) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            RoundedRectangle(cornerRadius: 2)
+                .fill(play.isScoringPlay ? LidomTheme.live : LidomTheme.hairline)
+                .frame(width: 4)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    if play.isScoringPlay {
+                        Text("SCORE")
+                            .font(.caption2.weight(.heavy))
+                            .foregroundStyle(LidomTheme.live)
+                    } else if let event = play.event {
+                        Text(event.uppercased())
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(LidomTheme.muted)
+                    }
+                    Spacer()
+                    Text("\(play.awayScore)-\(play.homeScore)")
+                        .font(.caption.monospacedDigit().weight(.bold))
+                        .foregroundStyle(LidomTheme.text)
+                }
+                Text(play.description)
+                    .font(.subheadline)
+                    .foregroundStyle(LidomTheme.text)
+                if let batter = play.batter {
+                    Text([batter, play.pitcher.map { "vs \($0)" }].compactMap { $0 }.joined(separator: " "))
+                        .font(.caption)
+                        .foregroundStyle(LidomTheme.muted)
+                }
+            }
+        }
+        .padding(14)
+        .lidomCard(radius: 16)
+    }
+
+    private func matchup(_ detail: GameDetail) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            infoCard(title: "Game", rows: [
+                ("Status", detail.detailedState),
+                ("Type", detail.gameTypeLabel),
+                ("Date", detail.officialDate.map(DateFormatting.mediumDate) ?? "—"),
+                ("First pitch", detail.startTime.map(DateFormatting.localTime) ?? "—"),
+                ("Venue", detail.venue ?? "—")
+            ])
+
+            if let previewGame {
+                infoCard(title: "Probable pitchers", rows: [
+                    (detail.away.shortName, previewGame.away.probablePitcher?.fullName ?? "TBD"),
+                    (detail.home.shortName, previewGame.home.probablePitcher?.fullName ?? "TBD")
+                ])
+            }
+
+            if let lastPlay = detail.lastPlay {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Last play")
+                        .font(.headline)
+                        .foregroundStyle(LidomTheme.text)
+                    Text(lastPlay)
+                        .font(.subheadline)
+                        .foregroundStyle(LidomTheme.muted)
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .lidomCard()
+            }
+        }
+    }
+
+    private func infoCard(title: String, rows: [(String, String)]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(LidomTheme.text)
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack {
+                    Text(row.0).foregroundStyle(LidomTheme.muted)
+                    Spacer()
+                    Text(row.1)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(LidomTheme.text)
+                        .multilineTextAlignment(.trailing)
+                }
+                .font(.subheadline)
+            }
+        }
+        .padding(16)
+        .lidomCard()
+    }
+
+    private func inningTitle(_ play: PlayByPlayItem?) -> String {
+        guard let play else { return "INNING" }
+        return "\(play.isTopInning ? "TOP" : "BOT") \(play.inning)"
+    }
+
+    private func inningSortKey(_ key: String) -> Int {
+        let parts = key.split(separator: "-")
+        let inning = Int(parts.first ?? "0") ?? 0
+        let half = (parts.last == "B") ? 1 : 0
+        return inning * 2 + half
+    }
+
+    private func scoreGame(from detail: GameDetail) -> ScoreGame {
+        previewGame ?? ScoreGame(
+            gamePk: detail.gamePk,
+            gameType: detail.gameType,
+            gameTypeLabel: detail.gameTypeLabel,
+            status: detail.status,
+            abstractState: detail.abstractState,
+            detailedState: detail.detailedState,
+            startTime: detail.startTime ?? "",
+            officialDate: detail.officialDate ?? "",
+            venue: detail.venue,
+            seriesDescription: nil,
+            away: ScoreTeam(
+                id: detail.away.id,
+                name: detail.away.name,
+                shortName: detail.away.shortName,
+                abbreviation: detail.away.abbreviation,
+                primaryColor: detail.away.primaryColor,
+                secondaryColor: detail.away.secondaryColor,
+                score: detail.away.score,
+                probablePitcher: nil
+            ),
+            home: ScoreTeam(
+                id: detail.home.id,
+                name: detail.home.name,
+                shortName: detail.home.shortName,
+                abbreviation: detail.home.abbreviation,
+                primaryColor: detail.home.primaryColor,
+                secondaryColor: detail.home.secondaryColor,
+                score: detail.home.score,
+                probablePitcher: nil
+            ),
+            linescore: detail.linescore
+        )
     }
 }

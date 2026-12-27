@@ -7,18 +7,20 @@ struct RootView: View {
     var body: some View {
         TabView {
             ScoresView(api: api)
-                .tabItem { Label("Scores", systemImage: "sportscourt") }
+                .tabItem { Label("Scores", systemImage: "sportscourt.fill") }
             ScheduleView(api: api)
                 .tabItem { Label("Schedule", systemImage: "calendar") }
             StandingsView(api: api)
-                .tabItem { Label("Standings", systemImage: "list.number") }
-            RostersView(api: api)
-                .tabItem { Label("Rosters", systemImage: "person.3") }
+                .tabItem { Label("Standings", systemImage: "chart.bar.fill") }
+            TeamsView(api: api)
+                .tabItem { Label("Teams", systemImage: "shield.fill") }
             SettingsView()
-                .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tabItem { Label("Settings", systemImage: "gearshape.fill") }
         }
         .tint(LidomTheme.accent)
-        .sheet(isPresented: Binding(
+        .toolbarBackground(LidomTheme.backgroundElevated, for: .tabBar)
+        .toolbarBackground(.visible, for: .tabBar)
+        .fullScreenCover(isPresented: Binding(
             get: { !preferences.hasCompletedOnboarding },
             set: { _ in }
         )) {

@@ -1,0 +1,223 @@
+import SwiftUI
+
+struct TeamDetailView: View {
+    @EnvironmentObject private var preferences: PreferencesStore
+    @EnvironmentObject private var push: PushNotificationManager
+    @StateObject private var model: TeamDetailViewModel
+    @StateObject private var rosterModel: RostersViewModel
+    let record: String
+    private let api: APIClient
+
+    init(team: Team, api: APIClient, record: String) {
+        self.api = api
+        self.record = record
+        _model = StateObject(wrappedValue: TeamDetailViewModel(team: team, api: api))
+        _rosterModel = StateObject(wrappedValue: RostersViewModel(api: api))
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                hero
+                PillSegmentedControl(
+                    options: TeamDetailViewModel.Tab.allCases,
+                    selection: $model.tab,
+                    title: { $0.rawValue }
+                )
+
+                switch model.tab {
+                case .roster:
+                    rosterSection
+                case .schedule:
+                    scheduleSection
+                }
+
+                if let errorMessage = model.errorMessage ?? rosterModel.errorMessage {
+                    Text(errorMessage).font(.footnote).foregroundStyle(LidomTheme.warning)
+                }
+            }
+            .padding(16)
+        }
+        .lidomScreenBackground()
+        .navigationTitle(model.team.shortName)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .navigationDestination(for: GameRoute.self) { route in
+            GameDetailView(gamePk: route.gamePk, api: api, previewGame: model.games.first { $0.gamePk == route.gamePk })
+        }
+        .task {
+            await rosterModel.load(teamId: model.team.id, preferences: preferences)
+            await model.load(preferences: preferences)
+        }
+        .refreshable {
+            await rosterModel.load(teamId: model.team.id, preferences: preferences)
+            await model.load(preferences: preferences)
+        }
+    }
+
+    private var hero: some View {
+        let color = TeamPalette.color(id: model.team.id, fallbackHex: model.team.primaryColor)
+        let favorite = preferences.favoriteTeamId == model.team.id
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top) {
+                TeamCrest(abbreviation: model.team.abbreviation, teamId: model.team.id, colorHex: model.team.primaryColor, size: 64)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(model.team.name)
+                        .font(.title2.weight(.heavy))
+                        .foregroundStyle(.white)
+                    Text(model.team.stadium ?? model.team.locationName ?? "")
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.78))
+                    Text(record)
+                        .font(.title3.monospacedDigit().weight(.heavy))
+                        .foregroundStyle(.white)
+                }
+                Spacer()
+                Button {
+                    preferences.favoriteTeamId = model.team.id
+                    Task { await push.syncRegistration() }
+                } label: {
+                    Image(systemName: favorite ? "star.fill" : "star")
+                        .font(.title3)
+                        .foregroundStyle(favorite ? Color(hex: "#F5B700") : .white)
+                        .padding(10)
+                        .background(Color.white.opacity(0.14), in: Circle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(18)
+        .background(
+            LinearGradient(
+                colors: [color, color.opacity(0.7), Color(hex: "#0B0F17")],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ),
+            in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+        )
+    }
+
+    private var rosterSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("Search players", text: $rosterModel.query)
+                .textInputAutocapitalization(.words)
+                .padding(12)
+                .background(LidomTheme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(LidomTheme.hairline, lineWidth: 1)
+                )
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(RostersViewModel.PositionFilter.allCases) { filter in
+                        FilterPill(title: filter.rawValue, selected: rosterModel.positionFilter == filter) {
+                            rosterModel.positionFilter = filter
+                        }
+                    }
+                }
+            }
+
+            if rosterModel.isLoading && rosterModel.filteredPlayers.isEmpty {
+                ForEach(0..<6, id: \.self) { _ in
+                    SkeletonBlock(height: 56, radius: 16)
+                }
+            }
+
+            ForEach(rosterModel.filteredGroups, id: \.name) { group in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(group.name.uppercased())
+                        .font(.caption.weight(.heavy))
+                        .tracking(0.6)
+                        .foregroundStyle(LidomTheme.muted)
+                    ForEach(group.players) { player in
+                        playerRow(player)
+                    }
+                }
+            }
+
+            if rosterModel.filteredPlayers.isEmpty && !rosterModel.isLoading {
+                EmptyStateCard(
+                    icon: "person.crop.circle.badge.questionmark",
+                    title: "No players in this filter",
+                    message: "Try another position group to see the rest of the roster."
+                )
+            }
+        }
+    }
+
+    private func playerRow(_ player: RosterPlayer) -> some View {
+        HStack(spacing: 12) {
+            Text(player.jerseyNumber ?? "—")
+                .font(.subheadline.monospacedDigit().weight(.heavy))
+                .foregroundStyle(LidomTheme.text)
+                .frame(width: 42, height: 32)
+                .background(LidomTheme.cardAlt, in: Capsule())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(player.fullName)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(LidomTheme.text)
+                Text(playerMeta(player))
+                    .font(.caption)
+                    .foregroundStyle(LidomTheme.muted)
+            }
+            Spacer()
+            Text(player.position)
+                .font(.caption.weight(.heavy))
+                .foregroundStyle(LidomTheme.muted)
+        }
+        .padding(12)
+        .lidomCard(radius: 16)
+    }
+
+    private func playerMeta(_ player: RosterPlayer) -> String {
+        var parts = [player.positionName]
+        if let status = player.status, !status.isEmpty {
+            parts.append(status)
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private var scheduleSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if model.isLoading && model.games.isEmpty {
+                ScoreCardSkeleton()
+                ScoreCardSkeleton()
+            }
+
+            if !model.upcomingGames.isEmpty {
+                Text("UPCOMING")
+                    .font(.caption.weight(.heavy))
+                    .tracking(0.6)
+                    .foregroundStyle(LidomTheme.muted)
+                ForEach(model.upcomingGames) { game in
+                    NavigationLink(value: GameRoute(gamePk: game.gamePk)) {
+                        GameRowView(game: game)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if !model.recentGames.isEmpty {
+                Text("RECENT")
+                    .font(.caption.weight(.heavy))
+                    .tracking(0.6)
+                    .foregroundStyle(LidomTheme.muted)
+                ForEach(model.recentGames) { game in
+                    NavigationLink(value: GameRoute(gamePk: game.gamePk)) {
+                        GameRowView(game: game)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if model.games.isEmpty && !model.isLoading {
+                EmptyStateCard(
+                    icon: "calendar",
+                    title: "No games in this window",
+                    message: "Check back when the next series is posted."
+                )
+            }
+        }
+    }
+}

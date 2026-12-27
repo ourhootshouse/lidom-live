@@ -10,71 +10,145 @@ struct StandingsView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 12) {
-                Picker("Standings", selection: $model.segment) {
-                    ForEach(StandingsViewModel.Segment.allCases) { segment in
-                        Text(segment.rawValue).tag(segment)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Standings")
+                        .font(.largeTitle.weight(.heavy))
+                        .foregroundStyle(LidomTheme.text)
+                        .padding(.top, 8)
 
-                header
-                ScrollView {
-                    LazyVStack(spacing: 8) {
-                        ForEach(model.rows) { row in
-                            standingRow(row)
-                        }
-                        if model.rows.isEmpty && !model.isLoading {
-                            Text(model.segment == .roundRobin ? "Round Robin standings will appear once the series begins." : "No standings available.")
-                                .foregroundStyle(LidomTheme.muted)
-                                .padding()
+                    PillSegmentedControl(
+                        options: StandingsViewModel.Segment.allCases,
+                        selection: $model.segment,
+                        title: { $0.rawValue }
+                    )
+
+                    if model.isLoading && model.rows.isEmpty {
+                        VStack(spacing: 10) {
+                            ForEach(0..<6, id: \.self) { _ in
+                                SkeletonBlock(height: 58, radius: 16)
+                            }
                         }
                     }
-                    .padding()
+
+                    if let errorMessage = model.errorMessage {
+                        Text(errorMessage).font(.footnote).foregroundStyle(LidomTheme.warning)
+                    }
+
+                    if !model.rows.isEmpty {
+                        standingsCard
+                    }
+
+                    if model.rows.isEmpty && !model.isLoading {
+                        EmptyStateCard(
+                            icon: "list.number",
+                            title: model.segment == .roundRobin ? "Round Robin not started" : "No standings yet",
+                            message: model.segment == .roundRobin
+                                ? "Round Robin standings appear once the series begins."
+                                : "Standings will show up when the season is underway."
+                        )
+                    }
                 }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 24)
             }
-            .background(LidomTheme.background.ignoresSafeArea())
-            .navigationTitle("Standings")
+            .lidomScreenBackground()
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .navigationBar)
             .task { await model.load(preferences: preferences) }
             .refreshable { await model.load(preferences: preferences) }
         }
     }
 
+    private var standingsCard: some View {
+        VStack(spacing: 0) {
+            header
+            ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
+                standingRow(row)
+                if row.rank == model.playoffCutoff && index < model.rows.count - 1 {
+                    playoffDivider
+                } else if index < model.rows.count - 1 {
+                    Divider().overlay(LidomTheme.hairline).padding(.leading, 52)
+                }
+            }
+        }
+        .padding(.vertical, 6)
+        .lidomCard()
+    }
+
     private var header: some View {
-        HStack {
+        HStack(spacing: 6) {
             Text("#").frame(width: 22, alignment: .leading)
             Text("TEAM").frame(maxWidth: .infinity, alignment: .leading)
             Text("W").frame(width: 28)
             Text("L").frame(width: 28)
             Text("PCT").frame(width: 42)
-            Text("GB").frame(width: 36)
-            Text("L10").frame(width: 36)
+            Text("GB").frame(width: 34)
             Text("STRK").frame(width: 40)
-            Text("DIFF").frame(width: 40)
         }
-        .font(.caption2.weight(.bold))
-        .foregroundStyle(LidomTheme.muted)
-        .padding(.horizontal)
+        .font(.caption2.weight(.heavy))
+        .foregroundStyle(LidomTheme.faint)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
     }
 
     private func standingRow(_ row: StandingRow) -> some View {
         let favorite = row.teamId == preferences.favoriteTeamId
-        return HStack {
-            Text("\(row.rank)").frame(width: 22, alignment: .leading)
-            Text(row.abbreviation).frame(maxWidth: .infinity, alignment: .leading).fontWeight(favorite ? .heavy : .semibold)
+        let teamColor = TeamPalette.color(id: row.teamId, fallbackHex: "#334155")
+        return HStack(spacing: 6) {
+            Text("\(row.rank)")
+                .font(.subheadline.monospacedDigit().weight(.bold))
+                .foregroundStyle(LidomTheme.muted)
+                .frame(width: 22, alignment: .leading)
+            HStack(spacing: 8) {
+                TeamCrest(abbreviation: row.abbreviation, teamId: row.teamId, size: 28)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(row.shortName)
+                        .font(.subheadline.weight(favorite ? .heavy : .semibold))
+                        .foregroundStyle(LidomTheme.text)
+                        .lineLimit(1)
+                    Text(diffText(row.runDifferential))
+                        .font(.caption2.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(row.runDifferential >= 0 ? LidomTheme.positive : LidomTheme.live)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Text("\(row.wins)").frame(width: 28)
             Text("\(row.losses)").frame(width: 28)
             Text(row.pct).frame(width: 42)
-            Text(row.gamesBack).frame(width: 36)
-            Text(row.lastTen).frame(width: 36)
-            Text(row.streak).frame(width: 40)
-            Text(row.runDifferential > 0 ? "+\(row.runDifferential)" : "\(row.runDifferential)").frame(width: 40)
+            Text(row.gamesBack).frame(width: 34)
+            Text(row.streak)
+                .frame(width: 40)
+                .foregroundStyle(row.streak.hasPrefix("W") ? LidomTheme.positive : (row.streak.hasPrefix("L") ? LidomTheme.live : LidomTheme.muted))
         }
-        .font(.caption.monospacedDigit())
-        .foregroundStyle(.white)
+        .font(.caption.monospacedDigit().weight(.semibold))
+        .foregroundStyle(LidomTheme.text)
+        .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .padding(.horizontal, 8)
-        .background(favorite ? LidomTheme.accent.opacity(0.28) : LidomTheme.card, in: RoundedRectangle(cornerRadius: 10))
+        .background(favorite ? teamColor.opacity(0.16) : Color.clear)
+    }
+
+    private var playoffDivider: some View {
+        HStack(spacing: 8) {
+            dashedLine
+            Text(model.segment == .regular ? "PLAYOFF LINE" : "FINAL LINE")
+                .font(.caption2.weight(.heavy))
+                .tracking(0.6)
+                .foregroundStyle(LidomTheme.faint)
+            dashedLine
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+    }
+
+    private var dashedLine: some View {
+        Rectangle()
+            .stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+            .foregroundStyle(LidomTheme.faint)
+            .frame(height: 1)
+    }
+
+    private func diffText(_ value: Int) -> String {
+        value > 0 ? "+\(value) DIFF" : "\(value) DIFF"
     }
 }

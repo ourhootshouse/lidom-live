@@ -1,27 +1,81 @@
 import SwiftUI
 
+struct BaseDiamondView: View {
+    let onFirst: Bool
+    let onSecond: Bool
+    let onThird: Bool
+    var outs: Int? = nil
+    var size: CGFloat = 18
+    var filled: Color = Color(hex: "#F5B700")
+    var empty: Color = Color.white.opacity(0.22)
+    var showsOuts: Bool = true
+
+    var body: some View {
+        VStack(spacing: max(3, size * 0.18)) {
+            ZStack {
+                diamond(occupied: onSecond)
+                    .offset(y: -size * 0.52)
+                diamond(occupied: onThird)
+                    .offset(x: -size * 0.52)
+                diamond(occupied: onFirst)
+                    .offset(x: size * 0.52)
+            }
+            .frame(width: size * 2.15, height: size * 1.7)
+
+            if showsOuts, let outs {
+                HStack(spacing: max(3, size * 0.16)) {
+                    ForEach(0..<3, id: \.self) { index in
+                        Circle()
+                            .fill(index < outs ? filled : empty)
+                            .frame(width: max(4, size * 0.28), height: max(4, size * 0.28))
+                    }
+                }
+                .accessibilityLabel("\(outs) outs")
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private func diamond(occupied: Bool) -> some View {
+        RoundedRectangle(cornerRadius: 1.2, style: .continuous)
+            .fill(occupied ? filled : empty)
+            .overlay(
+                RoundedRectangle(cornerRadius: 1.2, style: .continuous)
+                    .stroke(occupied ? filled.opacity(0.9) : empty.opacity(0.9), lineWidth: 0.6)
+            )
+            .frame(width: size * 0.52, height: size * 0.52)
+            .rotationEffect(.degrees(45))
+    }
+
+    private var accessibilityText: String {
+        var bases: [String] = []
+        if onFirst { bases.append("first") }
+        if onSecond { bases.append("second") }
+        if onThird { bases.append("third") }
+        let runners = bases.isEmpty ? "bases empty" : "runners on \(bases.joined(separator: ", "))"
+        if let outs {
+            return "\(runners), \(outs) outs"
+        }
+        return runners
+    }
+}
+
 struct BaseDiamond: View {
     let onFirst: Bool
     let onSecond: Bool
     let onThird: Bool
     var size: CGFloat = 18
+    var outs: Int? = nil
 
     var body: some View {
-        ZStack {
-            diamond(filled: onSecond)
-                .offset(y: -size * 0.55)
-            diamond(filled: onThird)
-                .offset(x: -size * 0.55)
-            diamond(filled: onFirst)
-                .offset(x: size * 0.55)
-        }
-        .frame(width: size * 2.2, height: size * 2.2)
-    }
-
-    private func diamond(filled: Bool) -> some View {
-        Rectangle()
-            .fill(filled ? Color.yellow : Color.white.opacity(0.18))
-            .frame(width: size * 0.55, height: size * 0.55)
-            .rotationEffect(.degrees(45))
+        BaseDiamondView(
+            onFirst: onFirst,
+            onSecond: onSecond,
+            onThird: onThird,
+            outs: outs,
+            size: size,
+            showsOuts: outs != nil
+        )
     }
 }

@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor
 final class StandingsViewModel: ObservableObject {
-    enum Segment: String, CaseIterable, Identifiable {
+    enum Segment: String, CaseIterable, Identifiable, Hashable {
         case regular = "Regular Season"
         case roundRobin = "Round Robin"
         var id: String { rawValue }
@@ -14,6 +14,7 @@ final class StandingsViewModel: ObservableObject {
     @Published var errorMessage: String?
 
     private let api: APIClient
+    private var didAutoSelect = false
 
     init(api: APIClient) {
         self.api = api
@@ -22,6 +23,10 @@ final class StandingsViewModel: ObservableObject {
     var rows: [StandingRow] {
         guard let standings else { return [] }
         return segment == .regular ? standings.regularSeason : standings.roundRobin
+    }
+
+    var playoffCutoff: Int {
+        segment == .regular ? 4 : 2
     }
 
     func load(preferences: PreferencesStore) async {
@@ -34,6 +39,22 @@ final class StandingsViewModel: ObservableObject {
             errorMessage = error.localizedDescription
             standings = MockData.standings
         }
+        autoSelectSegmentIfNeeded()
         isLoading = false
+    }
+
+    private func autoSelectSegmentIfNeeded() {
+        guard !didAutoSelect, let standings else { return }
+        let roundRobinActive = standings.roundRobin.contains { $0.gamesPlayed > 0 }
+        if roundRobinActive {
+            segment = .roundRobin
+        } else if standings.regularSeason.isEmpty, !standings.roundRobin.isEmpty {
+            segment = .roundRobin
+        } else if !standings.regularSeason.isEmpty {
+            segment = .regular
+        } else if !standings.roundRobin.isEmpty {
+            segment = .roundRobin
+        }
+        didAutoSelect = true
     }
 }

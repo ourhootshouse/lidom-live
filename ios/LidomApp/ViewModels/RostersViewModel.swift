@@ -2,9 +2,19 @@ import Foundation
 
 @MainActor
 final class RostersViewModel: ObservableObject {
+    enum PositionFilter: String, CaseIterable, Identifiable, Hashable {
+        case all = "All"
+        case pitchers = "P"
+        case catchers = "C"
+        case infielders = "IF"
+        case outfielders = "OF"
+        var id: String { rawValue }
+    }
+
     @Published var selectedTeamId: Int = 672
     @Published var roster: RosterResponse?
     @Published var query: String = ""
+    @Published var positionFilter: PositionFilter = .all
     @Published var isLoading = false
     @Published var errorMessage: String?
 
@@ -14,12 +24,21 @@ final class RostersViewModel: ObservableObject {
         self.api = api
     }
 
+    var filteredPlayers: [RosterPlayer] {
+        guard let roster else { return [] }
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return roster.groups.flatMap(\.players).filter { player in
+            matchesPosition(player) && (trimmed.isEmpty || player.fullName.localizedCaseInsensitiveContains(trimmed))
+        }
+    }
+
     var filteredGroups: [RosterGroup] {
         guard let roster else { return [] }
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { return roster.groups }
         return roster.groups.compactMap { group in
-            let players = group.players.filter { $0.fullName.localizedCaseInsensitiveContains(trimmed) }
+            let players = group.players.filter { player in
+                matchesPosition(player) && (trimmed.isEmpty || player.fullName.localizedCaseInsensitiveContains(trimmed))
+            }
             return players.isEmpty ? nil : RosterGroup(name: group.name, players: players)
         }
     }
@@ -28,15 +47,30 @@ final class RostersViewModel: ObservableObject {
         if let favorite = preferences.favoriteTeamId, roster == nil {
             selectedTeamId = favorite
         }
+        await load(teamId: selectedTeamId, preferences: preferences)
+    }
+
+    func load(teamId: Int, preferences: PreferencesStore) async {
+        selectedTeamId = teamId
         api.configure(baseURLString: preferences.backendURL, useMockData: preferences.useMockData)
         isLoading = true
         errorMessage = nil
         do {
-            roster = try await api.roster(teamId: selectedTeamId, season: "2026")
+            roster = try await api.roster(teamId: teamId, season: "2026")
         } catch {
             errorMessage = error.localizedDescription
             roster = MockData.roster
         }
         isLoading = false
+    }
+
+    private func matchesPosition(_ player: RosterPlayer) -> Bool {
+        switch positionFilter {
+        case .all: return true
+        case .pitchers: return player.group == "Pitchers" || player.positionType == "Pitcher" || player.position == "P"
+        case .catchers: return player.group == "Catchers" || player.positionType == "Catcher" || player.position == "C"
+        case .infielders: return player.group == "Infielders" || player.positionType == "Infielder"
+        case .outfielders: return player.group == "Outfielders" || player.positionType == "Outfielder"
+        }
     }
 }

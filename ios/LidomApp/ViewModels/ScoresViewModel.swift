@@ -2,8 +2,9 @@ import Foundation
 
 @MainActor
 final class ScoresViewModel: ObservableObject {
-    @Published var selectedDate: Date = Date()
+    @Published var selectedDate: Date = DateFormatting.astCalendar.startOfDay(for: Date())
     @Published var games: [ScoreGame] = []
+    @Published var records: [Int: StandingRow] = [:]
     @Published var isLoading = false
     @Published var errorMessage: String?
 
@@ -18,13 +19,19 @@ final class ScoresViewModel: ObservableObject {
     }
 
     var dateStrip: [Date] {
-        let calendar = Calendar.current
-        return (-5...5).compactMap { calendar.date(byAdding: .day, value: $0, to: selectedDate) }
+        let calendar = DateFormatting.astCalendar
+        let today = calendar.startOfDay(for: Date())
+        return (-7...10).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
     }
 
     func favoriteGame(teamId: Int?) -> ScoreGame? {
-        guard let teamId else { return games.first }
-        return games.first { $0.away.id == teamId || $0.home.id == teamId }
+        guard let teamId else { return nil }
+        return games.first { $0.involves(teamId: teamId) }
+    }
+
+    func recordText(for teamId: Int) -> String? {
+        guard let row = records[teamId] else { return nil }
+        return "\(row.wins)-\(row.losses)"
     }
 
     func load(preferences: PreferencesStore) async {
@@ -32,8 +39,16 @@ final class ScoresViewModel: ObservableObject {
         isLoading = true
         errorMessage = nil
         do {
-            let response = try await api.scores(date: dateString)
+            async let scoresTask = api.scores(date: dateString)
+            async let standingsTask = api.standings(season: "2026")
+            let response = try await scoresTask
             games = response.games
+            if let standings = try? await standingsTask {
+                let rows = standings.roundRobin.contains(where: { $0.gamesPlayed > 0 })
+                    ? standings.roundRobin
+                    : standings.regularSeason
+                records = Dictionary(rows.map { ($0.teamId, $0) }, uniquingKeysWith: { _, last in last })
+            }
         } catch {
             errorMessage = error.localizedDescription
             if games.isEmpty { games = MockData.games }

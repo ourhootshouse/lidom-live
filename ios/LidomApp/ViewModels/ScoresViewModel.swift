@@ -21,7 +21,11 @@ final class ScoresViewModel: ObservableObject {
     var dateStrip: [Date] {
         let calendar = DateFormatting.astCalendar
         let today = calendar.startOfDay(for: Date())
-        return (-7...10).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+        let selected = calendar.startOfDay(for: selectedDate)
+        let selectedOffset = calendar.dateComponents([.day], from: today, to: selected).day ?? 0
+        let startOffset = min(-7, selectedOffset - 3)
+        let endOffset = max(10, selectedOffset + 3)
+        return (startOffset...endOffset).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
     }
 
     func favoriteGame(teamId: Int?) -> ScoreGame? {

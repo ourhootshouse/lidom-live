@@ -203,26 +203,81 @@ struct ScoreCardSkeleton: View {
 struct DateStripView: View {
     let dates: [Date]
     @Binding var selectedDate: Date
+    @State private var showCalendar = false
+
+    private var isViewingToday: Bool {
+        DateFormatting.astCalendar.isDateInToday(selectedDate)
+    }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(dates, id: \.self) { date in
-                        datePill(date)
-                            .id(DateFormatting.isoDay.string(from: date))
+        HStack(spacing: 8) {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(dates, id: \.self) { date in
+                            datePill(date)
+                                .id(DateFormatting.isoDay.string(from: date))
+                        }
                     }
+                    .padding(.horizontal, 2)
+                    .padding(.vertical, 4)
                 }
-                .padding(.horizontal, 2)
-            }
-            .onAppear {
-                proxy.scrollTo(DateFormatting.isoDay.string(from: selectedDate), anchor: .center)
-            }
-            .onChange(of: selectedDate) { _, newValue in
-                withAnimation(.easeInOut(duration: 0.25)) {
-                    proxy.scrollTo(DateFormatting.isoDay.string(from: newValue), anchor: .center)
+                .onAppear {
+                    scrollToSelected(using: proxy, animated: false)
+                }
+                .onChange(of: selectedDate) { _, _ in
+                    scrollToSelected(using: proxy, animated: true)
                 }
             }
+
+            if !isViewingToday {
+                Button {
+                    jumpToToday()
+                } label: {
+                    Text("Today")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(LidomTheme.text)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(LidomTheme.card, in: Capsule())
+                        .overlay(Capsule().stroke(LidomTheme.hairline, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Jump to Today")
+            }
+
+            Button {
+                showCalendar = true
+            } label: {
+                Image(systemName: "calendar")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(LidomTheme.text)
+                    .frame(width: 36, height: 36)
+                    .background(LidomTheme.card, in: Circle())
+                    .overlay(Circle().stroke(LidomTheme.hairline, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open calendar")
+        }
+        .sheet(isPresented: $showCalendar) {
+            DateCalendarSheet(selectedDate: $selectedDate)
+        }
+    }
+
+    private func scrollToSelected(using proxy: ScrollViewProxy, animated: Bool) {
+        let target = DateFormatting.isoDay.string(from: selectedDate)
+        if animated {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                proxy.scrollTo(target, anchor: .center)
+            }
+        } else {
+            proxy.scrollTo(target, anchor: .center)
+        }
+    }
+
+    private func jumpToToday() {
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
+            selectedDate = DateFormatting.astCalendar.startOfDay(for: Date())
         }
     }
 
@@ -235,24 +290,138 @@ struct DateStripView: View {
             }
         } label: {
             VStack(spacing: 3) {
-                Text(isToday ? "TODAY" : date.formatted(.dateTime.weekday(.abbreviated)).uppercased())
+                Text(isToday ? "TODAY" : weekdayLabel(date))
                     .font(.caption2.weight(.bold))
                     .tracking(0.4)
-                Text(date.formatted(.dateTime.day()))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .foregroundStyle(todayLabelColor(selected: selected, isToday: isToday))
+                Text(dayLabel(date))
                     .font(.headline.monospacedDigit().weight(.bold))
+                Circle()
+                    .fill(isToday ? LidomTheme.accent : Color.clear)
+                    .frame(width: 5, height: 5)
+                    .shadow(color: isToday ? LidomTheme.accent.opacity(0.85) : .clear, radius: 3)
             }
-            .frame(width: 58, height: 62)
-            .foregroundStyle(selected ? LidomTheme.accent.contrastingForeground : LidomTheme.text)
+            .frame(width: 54, height: 64)
+            .foregroundStyle(selected ? LidomTheme.background : LidomTheme.text)
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(selected ? LidomTheme.accent : LidomTheme.card)
+                    .fill(selected ? LidomTheme.text : LidomTheme.card)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(selected ? Color.clear : (isToday ? LidomTheme.accent.opacity(0.55) : LidomTheme.hairline), lineWidth: 1)
+                    .stroke(pillStroke(selected: selected, isToday: isToday), lineWidth: isToday && !selected ? 1.5 : 1)
             )
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityLabel(for: date, isToday: isToday, selected: selected))
+    }
+
+    private func weekdayLabel(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = DateFormatting.astCalendar
+        formatter.timeZone = DateFormatting.astTimeZone
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "EEE"
+        return formatter.string(from: date).uppercased()
+    }
+
+    private func dayLabel(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = DateFormatting.astCalendar
+        formatter.timeZone = DateFormatting.astTimeZone
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "d"
+        return formatter.string(from: date)
+    }
+
+    private func todayLabelColor(selected: Bool, isToday: Bool) -> Color {
+        if selected { return LidomTheme.background }
+        if isToday { return LidomTheme.accent }
+        return LidomTheme.muted
+    }
+
+    private func pillStroke(selected: Bool, isToday: Bool) -> Color {
+        if selected { return LidomTheme.text.opacity(0.92) }
+        if isToday { return LidomTheme.accent.opacity(0.85) }
+        return LidomTheme.hairline
+    }
+
+    private func accessibilityLabel(for date: Date, isToday: Bool, selected: Bool) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = DateFormatting.astCalendar
+        formatter.timeZone = DateFormatting.astTimeZone
+        formatter.dateStyle = .full
+        var label = formatter.string(from: date)
+        if isToday { label = "Today, \(label)" }
+        if selected { label += ", selected" }
+        return label
+    }
+}
+
+struct DateCalendarSheet: View {
+    @Binding var selectedDate: Date
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 18) {
+                DatePicker(
+                    "Select a date",
+                    selection: Binding(
+                        get: { selectedDate },
+                        set: { selectedDate = DateFormatting.astCalendar.startOfDay(for: $0) }
+                    ),
+                    displayedComponents: .date
+                )
+                .datePickerStyle(.graphical)
+                .labelsHidden()
+                .environment(\.calendar, DateFormatting.astCalendar)
+                .environment(\.timeZone, DateFormatting.astTimeZone)
+                .tint(LidomTheme.accent)
+                .padding(.horizontal, 8)
+
+                Button {
+                    selectedDate = DateFormatting.astCalendar.startOfDay(for: Date())
+                    dismiss()
+                } label: {
+                    Text("Jump to Today")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .foregroundStyle(LidomTheme.background)
+                        .background(LidomTheme.text, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 20)
+
+                Spacer(minLength: 0)
+            }
+            .padding(.top, 8)
+            .padding(.bottom, 24)
+            .lidomScreenBackground()
+            .navigationTitle("Calendar")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(LidomTheme.muted)
+                            .frame(width: 32, height: 32)
+                            .background(LidomTheme.cardAlt, in: Circle())
+                    }
+                    .accessibilityLabel("Close")
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationCornerRadius(28)
+        .presentationDragIndicator(.visible)
+        .preferredColorScheme(.dark)
     }
 }
 

@@ -79,12 +79,11 @@ struct ScoresView: View {
                 Task { await model.load(preferences: preferences) }
             }
             .sheet(isPresented: $showTeamSwitcher) {
-                FavoriteTeamSwitcher { team in
+                FavoriteTeamSwitcher(selectedTeamId: preferences.favoriteTeamId) { team in
                     preferences.favoriteTeamId = team.id
                     showTeamSwitcher = false
                     Task { await push.syncRegistration() }
                 }
-                .presentationDetents([.medium, .large])
             }
         }
     }
@@ -95,11 +94,14 @@ struct ScoresView: View {
                 Text("Pelota Invernal")
                     .font(.largeTitle.weight(.heavy))
                     .foregroundStyle(LidomTheme.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 Text("LIDOM scores, live")
                     .font(.subheadline)
                     .foregroundStyle(LidomTheme.muted)
             }
-            Spacer()
+            .layoutPriority(1)
+            Spacer(minLength: 8)
             Button {
                 showTeamSwitcher = true
             } label: {
@@ -259,47 +261,84 @@ struct FavoriteHeroCard: View {
 }
 
 struct FavoriteTeamSwitcher: View {
+    var selectedTeamId: Int? = nil
     var onPick: (Team) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .center, spacing: 12) {
+                Text("Favorite Team")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(LidomTheme.text)
+                Spacer()
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(LidomTheme.muted)
+                        .frame(width: 32, height: 32)
+                        .background(LidomTheme.cardAlt, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close")
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+
             ScrollView {
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                VStack(spacing: 10) {
                     ForEach(MockData.teams) { team in
-                        Button {
-                            onPick(team)
-                        } label: {
-                            VStack(spacing: 10) {
-                                TeamCrest(abbreviation: team.abbreviation, teamId: team.id, colorHex: team.primaryColor, size: 52)
-                                Text(team.shortName)
-                                    .font(.headline)
-                                    .foregroundStyle(LidomTheme.text)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 18)
-                            .background(
-                                TeamPalette.color(id: team.id, fallbackHex: team.primaryColor).opacity(0.16),
-                                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .stroke(LidomTheme.hairline, lineWidth: 1)
-                            )
-                        }
-                        .buttonStyle(.plain)
+                        teamRow(team)
                     }
                 }
-                .padding()
+                .padding(.horizontal, 20)
+                .padding(.bottom, 28)
             }
-            .lidomScreenBackground()
-            .navigationTitle("Favorite Team")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
+            .safeAreaPadding(.bottom, 12)
+        }
+        .lidomScreenBackground()
+        .presentationDetents([.medium, .large])
+        .presentationCornerRadius(28)
+        .presentationDragIndicator(.visible)
+    }
+
+    private func teamRow(_ team: Team) -> some View {
+        let selected = selectedTeamId == team.id
+        let color = TeamPalette.color(id: team.id, fallbackHex: team.primaryColor)
+        return Button {
+            onPick(team)
+        } label: {
+            HStack(spacing: 14) {
+                TeamCrest(abbreviation: team.abbreviation, teamId: team.id, colorHex: team.primaryColor, size: 42)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(team.name)
+                        .font(.headline)
+                        .foregroundStyle(LidomTheme.text)
+                    Text(team.locationName ?? "")
+                        .font(.subheadline)
+                        .foregroundStyle(LidomTheme.muted)
+                }
+                Spacer(minLength: 8)
+                if selected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(color)
                 }
             }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 14)
+            .background(
+                selected ? color.opacity(0.16) : LidomTheme.card,
+                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(selected ? color.opacity(0.85) : LidomTheme.hairline, lineWidth: selected ? 1.5 : 1)
+            )
         }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : AccessibilityTraits())
     }
 }

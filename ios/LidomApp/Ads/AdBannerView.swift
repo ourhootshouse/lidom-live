@@ -3,12 +3,19 @@ import SwiftUI
 import UIKit
 
 struct AdBannerDock: View {
+    /// Standard compact mobile banner (320x50). Google Mobile Ads SDK 13's
+    /// largeAnchoredAdaptiveBanner can return banners up to 150pt tall, so it is not used here.
+    private static let compactBannerHeight: CGFloat = 50
+
     var body: some View {
-        let width = AdManager.bannerWidth()
-        let adSize = largeAnchoredAdaptiveBanner(width: width)
+        let adSize = AdSizeBanner
+        let height = min(max(adSize.size.height, Self.compactBannerHeight), 60)
         AdBannerRepresentable(adSize: adSize)
-            .frame(width: adSize.size.width, height: adSize.size.height)
+            .frame(width: adSize.size.width, height: height)
+            .clipped()
             .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .clipped()
             .padding(.vertical, 4)
             .background(LidomTheme.backgroundElevated)
             .overlay(alignment: .top) {
@@ -16,6 +23,26 @@ struct AdBannerDock: View {
                     .fill(LidomTheme.hairline)
                     .frame(height: 1)
             }
+    }
+}
+
+/// Docks the compact banner at the bottom of a tab's own content, so it sits
+/// directly above the tab bar instead of covering it.
+private struct AdBannerAboveTabBar: ViewModifier {
+    @ObservedObject private var ads = AdManager.shared
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            if !ads.suppressRootBanner {
+                AdBannerDock()
+            }
+        }
+    }
+}
+
+extension View {
+    func adBannerAboveTabBar() -> some View {
+        modifier(AdBannerAboveTabBar())
     }
 }
 

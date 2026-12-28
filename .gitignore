@@ -1,6 +1,7 @@
 # Dependencies
 node_modules/
 worker/node_modules/
+web/node_modules/
 
 # Wrangler / Cloudflare
 .wrangler/
@@ -13,6 +14,7 @@ worker/.dev.vars
 # Build
 dist/
 worker/dist/
+web/dist/
 *.tsbuildinfo
 
 # iOS / Xcode

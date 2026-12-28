@@ -16,7 +16,7 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             ScoresView(api: api)
-                .tabItem { Label(L10n.tabScores, systemImage: "sportscourt.fill") }
+                .tabItem { Label(L10n.tabScores, systemImage: "baseball.fill") }
                 .tag(AppTab.scores)
                 .adBannerAboveTabBar()
             ScheduleView(api: api)

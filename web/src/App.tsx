@@ -43,7 +43,7 @@ import { TeamDetailView } from "./views/TeamDetailView";
 import { TeamsView } from "./views/TeamsView";
 
 const TABS: Array<{ id: TabId; icon: string }> = [
-  { id: "scores", icon: "M12 3 21 12 12 21 3 12z" },
+  { id: "scores", icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M6.2 6.8c2.2 2.4 2.2 8 0 10.4 M17.8 6.8c-2.2 2.4-2.2 8 0 10.4" },
   { id: "schedule", icon: "M7 3v3M17 3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" },
   { id: "standings", icon: "M5 19V9m7 10V5m7 14v-7" },
   { id: "teams", icon: "M12 3 4 7v6c0 5 3.5 7.5 8 9 4.5-1.5 8-4 8-9V7z" },

@@ -111,10 +111,6 @@ export function isLidomTeamId(id: number): boolean {
   return LIDOM_TEAM_IDS.includes(id as (typeof LIDOM_TEAM_IDS)[number]);
 }
 
-export function logoSrc(teamId: number): string | null {
-  return isLidomTeamId(teamId) ? `./teams/team-${teamId}.png` : null;
-}
-
 export function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
   if (!isHexColor(hex)) return null;
   return {

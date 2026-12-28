@@ -15,12 +15,6 @@ const required = [
   "favicon.png",
   "apple-touch-icon.png",
   "app-icon.png",
-  "teams/team-667.png",
-  "teams/team-668.png",
-  "teams/team-669.png",
-  "teams/team-670.png",
-  "teams/team-671.png",
-  "teams/team-672.png",
 ];
 
 for (const rel of required) {

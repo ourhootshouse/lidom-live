@@ -15,11 +15,11 @@ struct TeamsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Teams")
+                    Text(L10n.tabTeams)
                         .font(.largeTitle.weight(.heavy))
                         .foregroundStyle(LidomTheme.text)
                         .padding(.top, 8)
-                    Text("Rosters, records, and club schedules")
+                    Text(L10n.teamsSubtitle)
                         .font(.subheadline)
                         .foregroundStyle(LidomTheme.muted)
 

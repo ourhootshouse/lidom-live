@@ -3,9 +3,15 @@ import Foundation
 @MainActor
 final class TeamDetailViewModel: ObservableObject {
     enum Tab: String, CaseIterable, Identifiable, Hashable {
-        case roster = "Roster"
-        case schedule = "Schedule"
+        case roster
+        case schedule
         var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .roster: return L10n.roster
+            case .schedule: return L10n.schedule
+            }
+        }
     }
 
     @Published var tab: Tab = .roster

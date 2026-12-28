@@ -3,9 +3,15 @@ import Foundation
 @MainActor
 final class StandingsViewModel: ObservableObject {
     enum Segment: String, CaseIterable, Identifiable, Hashable {
-        case regular = "Regular Season"
-        case roundRobin = "Round Robin"
+        case regular
+        case roundRobin
         var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .regular: return L10n.regularSeason
+            case .roundRobin: return L10n.roundRobin
+            }
+        }
     }
 
     @Published var segment: Segment = .regular

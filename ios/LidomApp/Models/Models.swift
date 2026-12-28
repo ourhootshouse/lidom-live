@@ -291,6 +291,7 @@ enum DateFormatting {
     static func localTime(_ iso: String) -> String {
         guard let date = parseISO(iso) else { return iso }
         let formatter = DateFormatter()
+        formatter.locale = L10n.language.locale
         formatter.timeStyle = .short
         formatter.dateStyle = .none
         return formatter.string(from: date)
@@ -305,6 +306,7 @@ enum DateFormatting {
         let formatter = DateFormatter()
         formatter.calendar = astCalendar
         formatter.timeZone = astTimeZone
+        formatter.locale = L10n.language.locale
         formatter.dateFormat = "EEE, MMM d"
         return formatter.string(from: date)
     }
@@ -317,12 +319,12 @@ enum DateFormatting {
         let minutes = (Int(interval) % 3600) / 60
         if hours >= 24 {
             let days = hours / 24
-            return days == 1 ? "Starts in 1 day" : "Starts in \(days) days"
+            return L10n.startsInDays(days)
         }
         if hours > 0 {
-            return "Starts in \(hours)h \(minutes)m"
+            return L10n.startsInHoursMinutes(hours: hours, minutes: minutes)
         }
-        return "Starts in \(max(minutes, 1))m"
+        return L10n.startsInMinutes(max(minutes, 1))
     }
 }
 

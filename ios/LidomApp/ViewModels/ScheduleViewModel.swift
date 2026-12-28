@@ -3,9 +3,15 @@ import Foundation
 @MainActor
 final class ScheduleViewModel: ObservableObject {
     enum Filter: String, CaseIterable, Identifiable, Hashable {
-        case myTeam = "My Team"
-        case allTeams = "All Teams"
+        case myTeam
+        case allTeams
         var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .myTeam: return L10n.myTeam
+            case .allTeams: return L10n.allTeams
+            }
+        }
     }
 
     @Published var filter: Filter = .myTeam

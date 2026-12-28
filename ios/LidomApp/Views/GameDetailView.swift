@@ -20,7 +20,7 @@ struct GameDetailView: View {
                     PillSegmentedControl(
                         options: GameDetailViewModel.Tab.allCases,
                         selection: $model.tab,
-                        title: { $0.rawValue }
+                        title: { $0.title }
                     )
 
                     switch model.tab {
@@ -44,7 +44,7 @@ struct GameDetailView: View {
             .padding(16)
         }
         .lidomScreenBackground()
-        .navigationTitle(model.detail.map { "\($0.away.abbreviation) @ \($0.home.abbreviation)" } ?? "Game")
+        .navigationTitle(model.detail.map { "\($0.away.abbreviation) @ \($0.home.abbreviation)" } ?? L10n.game)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
@@ -102,7 +102,7 @@ struct GameDetailView: View {
                             CountDots(label: "O", filled: linescore.outs ?? 0, total: 3, color: Color(hex: "#F5B700"), labelColor: .white.opacity(0.75), emptyColor: .white.opacity(0.28))
                         }
                     } else {
-                        Text(detail.detailedState.uppercased())
+                        Text(L10n.detailedState(detail.detailedState).uppercased())
                             .font(.caption.weight(.heavy))
                             .foregroundStyle(.white.opacity(0.8))
                     }
@@ -158,7 +158,7 @@ struct GameDetailView: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: pinned ? "pin.slash.fill" : "lock.iphone")
-                Text(pinned ? "Unpin from Lock Screen" : "Pin to Lock Screen")
+                Text(pinned ? L10n.unpinFromLockScreen : L10n.pinToLockScreen)
                     .font(.headline)
             }
             .frame(maxWidth: .infinity)
@@ -176,8 +176,8 @@ struct GameDetailView: View {
         } else {
             EmptyStateCard(
                 icon: "tablecells",
-                title: "Linescore pending",
-                message: "The box score fills in after first pitch."
+                title: L10n.linescorePending,
+                message: L10n.linescorePendingMessage
             )
         }
 
@@ -192,15 +192,15 @@ struct GameDetailView: View {
         } else if detail.linescore != nil {
             EmptyStateCard(
                 icon: "person.3",
-                title: "Player stats pending",
-                message: "Batting and pitching tables appear once the box score is posted."
+                title: L10n.playerStatsPending,
+                message: L10n.playerStatsPendingMessage
             )
         }
     }
 
     private func linescoreCard(_ detail: GameDetail, linescore: LinescoreState) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Linescore")
+            Text(L10n.linescore)
                 .font(.headline)
                 .foregroundStyle(LidomTheme.text)
             ScrollView(.horizontal, showsIndicators: false) {
@@ -213,7 +213,7 @@ struct GameDetailView: View {
                                 .foregroundStyle(LidomTheme.muted)
                                 .frame(minWidth: 16)
                         }
-                        Text("R").font(.caption.weight(.heavy)).foregroundStyle(LidomTheme.text)
+                        Text(L10n.runsAbbr).font(.caption.weight(.heavy)).foregroundStyle(LidomTheme.text)
                         Text("H").font(.caption.weight(.heavy)).foregroundStyle(LidomTheme.text)
                         Text("E").font(.caption.weight(.heavy)).foregroundStyle(LidomTheme.text)
                     }
@@ -251,10 +251,10 @@ struct GameDetailView: View {
 
     private func battingTable(_ team: BoxscoreTeam) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Batting")
+            Text(L10n.batting)
                 .font(.headline)
                 .foregroundStyle(LidomTheme.text)
-            statHeader(["AB", "R", "H", "RBI", "BB", "SO", "AVG"])
+            statHeader(["AB", L10n.runsAbbr, "H", "RBI", "BB", "SO", "AVG"])
             ForEach(team.batting) { batter in
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -275,7 +275,7 @@ struct GameDetailView: View {
             }
             Divider().overlay(LidomTheme.hairline)
             HStack {
-                Text("Totals").font(.caption.weight(.heavy)).foregroundStyle(LidomTheme.muted)
+                Text(L10n.totals).font(.caption.weight(.heavy)).foregroundStyle(LidomTheme.muted)
                 Spacer()
                 statCells([
                     "", "\(team.battingTotals.runs)", "\(team.battingTotals.hits)", "\(team.battingTotals.rbi)",
@@ -289,10 +289,10 @@ struct GameDetailView: View {
 
     private func pitchingTable(_ team: BoxscoreTeam) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Pitching")
+            Text(L10n.pitching)
                 .font(.headline)
                 .foregroundStyle(LidomTheme.text)
-            statHeader(["IP", "H", "R", "ER", "BB", "SO", "ERA"])
+            statHeader(["IP", "H", L10n.runsAbbr, "ER", "BB", "SO", "ERA"])
             ForEach(team.pitching) { pitcher in
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -316,7 +316,7 @@ struct GameDetailView: View {
             }
             Divider().overlay(LidomTheme.hairline)
             HStack {
-                Text("Totals").font(.caption.weight(.heavy)).foregroundStyle(LidomTheme.muted)
+                Text(L10n.totals).font(.caption.weight(.heavy)).foregroundStyle(LidomTheme.muted)
                 Spacer()
                 statCells([
                     team.pitchingTotals.inningsPitched, "\(team.pitchingTotals.hits)", "\(team.pitchingTotals.runs)",
@@ -364,8 +364,8 @@ struct GameDetailView: View {
             if detail.plays.isEmpty {
                 EmptyStateCard(
                     icon: "text.alignleft",
-                    title: "No plays yet",
-                    message: "Play-by-play appears after first pitch."
+                    title: L10n.noPlaysYet,
+                    message: L10n.noPlaysYetMessage
                 )
             } else {
                 ForEach(keys, id: \.self) { key in
@@ -392,7 +392,7 @@ struct GameDetailView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     if play.isScoringPlay {
-                        Text("SCORE")
+                        Text(L10n.scorePlay)
                             .font(.caption2.weight(.heavy))
                             .foregroundStyle(LidomTheme.live)
                     } else if let event = play.event {
@@ -409,7 +409,7 @@ struct GameDetailView: View {
                     .font(.subheadline)
                     .foregroundStyle(LidomTheme.text)
                 if let batter = play.batter {
-                    Text([batter, play.pitcher.map { "vs \($0)" }].compactMap { $0 }.joined(separator: " "))
+                    Text([batter, play.pitcher.map { L10n.vsPitcher($0) }].compactMap { $0 }.joined(separator: " "))
                         .font(.caption)
                         .foregroundStyle(LidomTheme.muted)
                 }
@@ -421,24 +421,24 @@ struct GameDetailView: View {
 
     private func matchup(_ detail: GameDetail) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            infoCard(title: "Game", rows: [
-                ("Status", detail.detailedState),
-                ("Type", detail.gameTypeLabel),
-                ("Date", detail.officialDate.map(DateFormatting.mediumDate) ?? "—"),
-                ("First pitch", detail.startTime.map(DateFormatting.localTime) ?? "—"),
-                ("Venue", detail.venue ?? "—")
+            infoCard(title: L10n.game, rows: [
+                (L10n.status, L10n.detailedState(detail.detailedState)),
+                (L10n.type, L10n.gameTypeLabel(detail.gameTypeLabel)),
+                (L10n.date, detail.officialDate.map(DateFormatting.mediumDate) ?? "—"),
+                (L10n.firstPitch, detail.startTime.map(DateFormatting.localTime) ?? "—"),
+                (L10n.venue, detail.venue ?? "—")
             ])
 
             if let previewGame {
-                infoCard(title: "Probable pitchers", rows: [
-                    (detail.away.shortName, previewGame.away.probablePitcher?.fullName ?? "TBD"),
-                    (detail.home.shortName, previewGame.home.probablePitcher?.fullName ?? "TBD")
+                infoCard(title: L10n.probablePitchers, rows: [
+                    (detail.away.shortName, previewGame.away.probablePitcher?.fullName ?? L10n.tbd),
+                    (detail.home.shortName, previewGame.home.probablePitcher?.fullName ?? L10n.tbd)
                 ])
             }
 
             if let lastPlay = detail.lastPlay {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Last play")
+                    Text(L10n.lastPlay)
                         .font(.headline)
                         .foregroundStyle(LidomTheme.text)
                     Text(lastPlay)
@@ -474,8 +474,8 @@ struct GameDetailView: View {
     }
 
     private func inningTitle(_ play: PlayByPlayItem?) -> String {
-        guard let play else { return "INNING" }
-        return "\(play.isTopInning ? "TOP" : "BOT") \(play.inning)"
+        guard let play else { return L10n.inning }
+        return L10n.inningHalf(isTop: play.isTopInning, inning: play.inning)
     }
 
     private func inningSortKey(_ key: String) -> Int {

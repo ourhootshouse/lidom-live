@@ -3,12 +3,21 @@ import Foundation
 @MainActor
 final class RostersViewModel: ObservableObject {
     enum PositionFilter: String, CaseIterable, Identifiable, Hashable {
-        case all = "All"
-        case pitchers = "P"
-        case catchers = "C"
-        case infielders = "IF"
-        case outfielders = "OF"
+        case all
+        case pitchers
+        case catchers
+        case infielders
+        case outfielders
         var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .all: return L10n.all
+            case .pitchers: return L10n.pitchers
+            case .catchers: return L10n.catchers
+            case .infielders: return L10n.infield
+            case .outfielders: return L10n.outfield
+            }
+        }
     }
 
     @Published var selectedTeamId: Int = 672

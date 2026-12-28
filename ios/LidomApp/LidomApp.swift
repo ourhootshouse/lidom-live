@@ -23,6 +23,7 @@ struct LidomApp: App {
                 .environmentObject(push)
                 .environmentObject(liveActivities)
                 .environmentObject(AdManager.shared)
+                .environment(\.locale, preferences.language.locale)
                 .tint(LidomTheme.accent)
                 .onAppear {
                     push.attach(preferences: preferences)

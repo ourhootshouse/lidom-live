@@ -62,10 +62,10 @@ final class PushNotificationManager: NSObject, ObservableObject, UNUserNotificat
 
     var statusLabel: String {
         switch authorizationStatus {
-        case .authorized, .provisional, .ephemeral: return "Allowed"
-        case .denied: return "Denied"
-        case .notDetermined: return "Not requested"
-        @unknown default: return "Unknown"
+        case .authorized, .provisional, .ephemeral: return L10n.allowed
+        case .denied: return L10n.denied
+        case .notDetermined: return L10n.notRequested
+        @unknown default: return L10n.unknown
         }
     }
 

@@ -14,7 +14,7 @@ struct ScheduleView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Schedule")
+                    Text(L10n.tabSchedule)
                         .font(.largeTitle.weight(.heavy))
                         .foregroundStyle(LidomTheme.text)
                         .padding(.top, 8)
@@ -22,7 +22,7 @@ struct ScheduleView: View {
                     PillSegmentedControl(
                         options: ScheduleViewModel.Filter.allCases,
                         selection: $model.filter,
-                        title: { $0.rawValue }
+                        title: { $0.title }
                     )
 
                     if model.isLoading && model.games.isEmpty {
@@ -53,10 +53,10 @@ struct ScheduleView: View {
                     if model.games.isEmpty && !model.isLoading {
                         EmptyStateCard(
                             icon: "calendar",
-                            title: "No games in this window",
+                            title: L10n.noGamesInWindow,
                             message: model.filter == .myTeam
-                                ? "Your favorite team has no games in the next few weeks."
-                                : "The LIDOM slate is empty for this window."
+                                ? L10n.noGamesInWindowTeamMessage
+                                : L10n.noGamesInWindowLeagueMessage
                         )
                     }
                 }

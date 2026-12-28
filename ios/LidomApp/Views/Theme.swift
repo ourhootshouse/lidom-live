@@ -24,7 +24,7 @@ struct GameTypeBadge: View {
     let label: String
 
     var body: some View {
-        Text(label.uppercased())
+        Text(L10n.gameTypeLabel(label).uppercased())
             .font(.caption2.weight(.bold))
             .tracking(0.6)
             .padding(.horizontal, 8)

@@ -37,7 +37,7 @@ final class LiveActivityManager: ObservableObject {
 
     func start(game: ScoreGame) async {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
-            lastError = "Live Activities are disabled in Settings."
+            lastError = L10n.liveActivitiesDisabled
             return
         }
 

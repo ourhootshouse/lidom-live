@@ -12,7 +12,7 @@ struct StandingsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Standings")
+                    Text(L10n.tabStandings)
                         .font(.largeTitle.weight(.heavy))
                         .foregroundStyle(LidomTheme.text)
                         .padding(.top, 8)
@@ -20,7 +20,7 @@ struct StandingsView: View {
                     PillSegmentedControl(
                         options: StandingsViewModel.Segment.allCases,
                         selection: $model.segment,
-                        title: { $0.rawValue }
+                        title: { $0.title }
                     )
 
                     if model.isLoading && model.rows.isEmpty {
@@ -42,10 +42,10 @@ struct StandingsView: View {
                     if model.rows.isEmpty && !model.isLoading {
                         EmptyStateCard(
                             icon: "list.number",
-                            title: model.segment == .roundRobin ? "Round Robin not started" : "No standings yet",
+                            title: model.segment == .roundRobin ? L10n.roundRobinNotStarted : L10n.noStandingsYet,
                             message: model.segment == .roundRobin
-                                ? "Round Robin standings appear once the series begins."
-                                : "Standings will show up when the season is underway."
+                                ? L10n.roundRobinNotStartedMessage
+                                : L10n.noStandingsYetMessage
                         )
                     }
                 }
@@ -79,12 +79,12 @@ struct StandingsView: View {
     private var header: some View {
         HStack(spacing: 6) {
             Text("#").frame(width: 22, alignment: .leading)
-            Text("TEAM").frame(maxWidth: .infinity, alignment: .leading)
-            Text("W").frame(width: 28)
-            Text("L").frame(width: 28)
-            Text("PCT").frame(width: 42)
-            Text("GB").frame(width: 34)
-            Text("STRK").frame(width: 40)
+            Text(L10n.teamHeader).frame(maxWidth: .infinity, alignment: .leading)
+            Text(L10n.winsAbbr).frame(width: 28)
+            Text(L10n.lossesAbbr).frame(width: 28)
+            Text(L10n.pctAbbr).frame(width: 42)
+            Text(L10n.gamesBackAbbr).frame(width: 34)
+            Text(L10n.streakAbbr).frame(width: 48)
         }
         .font(.caption2.weight(.heavy))
         .foregroundStyle(LidomTheme.faint)
@@ -117,8 +117,8 @@ struct StandingsView: View {
             Text("\(row.losses)").frame(width: 28)
             Text(row.pct).frame(width: 42)
             Text(row.gamesBack).frame(width: 34)
-            Text(row.streak)
-                .frame(width: 40)
+            Text(L10n.localizedStreak(row.streak))
+                .frame(width: 48)
                 .foregroundStyle(row.streak.hasPrefix("W") ? LidomTheme.positive : (row.streak.hasPrefix("L") ? LidomTheme.live : LidomTheme.muted))
         }
         .font(.caption.monospacedDigit().weight(.semibold))
@@ -131,7 +131,7 @@ struct StandingsView: View {
     private var playoffDivider: some View {
         HStack(spacing: 8) {
             dashedLine
-            Text(model.segment == .regular ? "PLAYOFF LINE" : "FINAL LINE")
+            Text(model.segment == .regular ? L10n.playoffCut.uppercased() : L10n.finalLine)
                 .font(.caption2.weight(.heavy))
                 .tracking(0.6)
                 .foregroundStyle(LidomTheme.faint)
@@ -149,6 +149,6 @@ struct StandingsView: View {
     }
 
     private func diffText(_ value: Int) -> String {
-        value > 0 ? "+\(value) DIFF" : "\(value) DIFF"
+        L10n.diffText(value)
     }
 }

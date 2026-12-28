@@ -2,7 +2,9 @@ import SwiftUI
 
 struct OnboardingView: View {
     let teams: [Team]
+    var onSkip: (() -> Void)? = nil
     var onPick: (Team) -> Void
+    @EnvironmentObject private var preferences: PreferencesStore
     @State private var selectedTeamId: Int?
 
     var body: some View {
@@ -11,17 +13,21 @@ struct OnboardingView: View {
             AmbientGlow(color: selectedColor)
 
             VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("PELOTA INVERNAL")
-                        .font(.caption.weight(.heavy))
-                        .tracking(1.4)
-                        .foregroundStyle(LidomTheme.accent)
-                    Text("Pick your team")
-                        .font(.largeTitle.weight(.heavy))
-                        .foregroundStyle(LidomTheme.text)
-                    Text("We’ll pin their live score, schedule, and alerts to the top of the app.")
-                        .font(.subheadline)
-                        .foregroundStyle(LidomTheme.muted)
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("PELOTA INVERNAL")
+                            .font(.caption.weight(.heavy))
+                            .tracking(1.4)
+                            .foregroundStyle(LidomTheme.accent)
+                        Text(L10n.chooseYourTeam)
+                            .font(.largeTitle.weight(.heavy))
+                            .foregroundStyle(LidomTheme.text)
+                        Text(L10n.onboardingMessage)
+                            .font(.subheadline)
+                            .foregroundStyle(LidomTheme.muted)
+                    }
+                    Spacer(minLength: 12)
+                    LanguageSwitcher(compact: true)
                 }
                 .padding(.top, 12)
 
@@ -35,7 +41,7 @@ struct OnboardingView: View {
                 }
 
                 PrimaryCTAButton(
-                    title: selectedTeam == nil ? "Choose a team" : "Continue with \(selectedTeam?.shortName ?? "")",
+                    title: selectedTeam == nil ? L10n.chooseATeam : L10n.continueWith(selectedTeam?.shortName ?? ""),
                     fill: selectedTeam == nil ? LidomTheme.cardAlt : selectedColor
                 ) {
                     if let selectedTeam {
@@ -44,9 +50,17 @@ struct OnboardingView: View {
                 }
                 .disabled(selectedTeam == nil)
                 .opacity(selectedTeam == nil ? 0.55 : 1)
+
+                if let onSkip {
+                    Button(L10n.skip, action: onSkip)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(LidomTheme.muted)
+                        .frame(maxWidth: .infinity)
+                }
             }
             .padding(20)
         }
+        .environment(\.locale, preferences.language.locale)
     }
 
     private var selectedTeam: Team? {

@@ -31,7 +31,7 @@ struct GameRowView: View {
 
             HStack {
                 if let linescore = game.linescore {
-                    Text("R \(linescore.away.runs)-\(linescore.home.runs)  ·  H \(linescore.away.hits)-\(linescore.home.hits)  ·  E \(linescore.away.errors)-\(linescore.home.errors)")
+                    Text("\(L10n.runsAbbr) \(linescore.away.runs)-\(linescore.home.runs)  ·  \(L10n.hitsAbbr) \(linescore.away.hits)-\(linescore.home.hits)  ·  \(L10n.errorsAbbr) \(linescore.away.errors)-\(linescore.home.errors)")
                         .font(.caption.monospacedDigit().weight(.semibold))
                         .foregroundStyle(LidomTheme.muted)
                 } else if let venue = game.venue {
@@ -42,7 +42,7 @@ struct GameRowView: View {
                 }
                 Spacer()
                 if !game.isLive, !game.isFinal, let pitcher = game.home.probablePitcher ?? game.away.probablePitcher {
-                    Text(pitcher.fullName)
+                    Text(pitcher.fullName == "TBD" ? L10n.tbd : pitcher.fullName)
                         .font(.caption)
                         .foregroundStyle(LidomTheme.faint)
                         .lineLimit(1)

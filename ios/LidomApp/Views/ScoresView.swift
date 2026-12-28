@@ -58,8 +58,8 @@ struct ScoresView: View {
                         if model.games.isEmpty && !model.isLoading {
                             EmptyStateCard(
                                 icon: "moon.stars",
-                                title: "No games scheduled",
-                                message: "LIDOM is off on this date. Swipe the date strip to find the next slate."
+                                title: L10n.noGamesScheduled,
+                                message: L10n.noGamesScheduledMessage
                             )
                         }
                     }
@@ -96,7 +96,7 @@ struct ScoresView: View {
                     .foregroundStyle(LidomTheme.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
-                Text("LIDOM scores, live")
+                Text(L10n.scoresSubtitle)
                     .font(.subheadline)
                     .foregroundStyle(LidomTheme.muted)
                     .lineLimit(1)
@@ -115,7 +115,7 @@ struct ScoresView: View {
                             .fixedSize(horizontal: true, vertical: false)
                     } else {
                         Image(systemName: "star")
-                        Text("Team")
+                        Text(L10n.teamFallback)
                             .font(.subheadline.weight(.bold))
                             .lineLimit(1)
                     }
@@ -154,7 +154,7 @@ struct FavoriteHeroCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("YOUR TEAM")
+                Text(L10n.yourTeam)
                     .font(.caption.weight(.heavy))
                     .tracking(0.8)
                     .foregroundStyle(.white.opacity(0.78))
@@ -162,7 +162,7 @@ struct FavoriteHeroCard: View {
                 if game.isLive {
                     LiveStatusPill()
                 } else if game.isFinal {
-                    Text("FINAL")
+                    Text(L10n.final)
                         .font(.caption2.weight(.heavy))
                         .foregroundStyle(.white.opacity(0.8))
                         .padding(.horizontal, 8)
@@ -188,7 +188,7 @@ struct FavoriteHeroCard: View {
                 Button(action: onToggleLiveActivity) {
                     HStack(spacing: 8) {
                         Image(systemName: isPinned ? "pin.slash.fill" : "pin.fill")
-                        Text(isPinned ? "Live Activity On" : "Pin Live Activity")
+                        Text(isPinned ? L10n.liveActivityActive : L10n.pinLiveActivity)
                             .font(.subheadline.weight(.bold))
                     }
                     .frame(maxWidth: .infinity)
@@ -236,7 +236,7 @@ struct FavoriteHeroCard: View {
                     empty: Color.white.opacity(0.28)
                 )
             } else if game.isFinal {
-                Text("FINAL")
+                Text(L10n.final)
                     .font(.headline.weight(.heavy))
             } else {
                 Text(DateFormatting.countdown(to: game.startTime) ?? DateFormatting.localTime(game.startTime))
@@ -277,7 +277,7 @@ struct FavoriteTeamSwitcher: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .center, spacing: 12) {
-                Text("Favorite Team")
+                Text(L10n.favoriteTeam)
                     .font(.title3.weight(.bold))
                     .foregroundStyle(LidomTheme.text)
                 Spacer()
@@ -291,7 +291,7 @@ struct FavoriteTeamSwitcher: View {
                         .background(LidomTheme.cardAlt, in: Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Close")
+                .accessibilityLabel(L10n.close)
             }
             .padding(.horizontal, 20)
             .padding(.top, 18)

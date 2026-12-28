@@ -37,7 +37,7 @@ final class AdManager: NSObject, ObservableObject {
     }
 
     var modeLabel: String {
-        usesTestAds ? "Test Ads Active" : "Live Ads Active"
+        usesTestAds ? L10n.testAdsActive : L10n.liveAdsActive
     }
 
     private override init() {

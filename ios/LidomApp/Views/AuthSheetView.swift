@@ -241,7 +241,7 @@ struct AuthSheetView: View {
             }
 
             if let hc = humanCheck {
-                Text(L10n.language == .es ? hc.promptEs : hc.promptEn)
+                Text(L10n.language == .spanish ? hc.promptEs : hc.promptEn)
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(LidomTheme.text)
             } else {

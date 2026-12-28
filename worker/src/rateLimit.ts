@@ -23,8 +23,8 @@ export function clientIp(request: Request): string {
 }
 
 export async function ensureRateLimitTable(db: D1Database): Promise<void> {
-  await db.exec(CREATE_RATE_LIMITS_SQL);
-  await db.exec(CREATE_RATE_LIMITS_INDEX_SQL);
+  await db.prepare(CREATE_RATE_LIMITS_SQL).run();
+  await db.prepare(CREATE_RATE_LIMITS_INDEX_SQL).run();
 }
 
 export async function pruneExpiredRateLimits(db: D1Database, now = Date.now()): Promise<void> {

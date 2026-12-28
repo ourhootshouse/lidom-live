@@ -53,9 +53,10 @@ final class PreferencesStore: ObservableObject {
         alertFinalScore = defaults.object(forKey: PreferenceKey.alertFinalScore) as? Bool ?? true
         deviceToken = KeychainStore.readDeviceToken()
         let storedLanguage = defaults.string(forKey: PreferenceKey.language)
-        language = AppLanguage(rawValue: storedLanguage ?? "") ?? .spanish
+        let resolvedLanguage = AppLanguage(rawValue: storedLanguage ?? "") ?? .spanish
+        language = resolvedLanguage
         if storedLanguage == nil {
-            defaults.set(language.rawValue, forKey: PreferenceKey.language)
+            defaults.set(resolvedLanguage.rawValue, forKey: PreferenceKey.language)
         }
         nickname = defaults.string(forKey: PreferenceKey.nickname) ?? ""
         if let existingId = defaults.string(forKey: PreferenceKey.pickemDeviceId), existingId.count >= 8 {

@@ -544,13 +544,13 @@ enum L10n {
         let days = hrs / 24
         if days < 7 { return pick("hace \(days) d", "\(days)d ago") }
         let df = DateFormatter()
-        df.locale = AppLanguage.current.locale
-        df.setLocalizedDateTemplateFromTemplate("MMMd")
+        df.locale = language.locale
+        df.setLocalizedDateFormatFromTemplate("MMMd")
         return df.string(from: date)
     }
 
     static func localizeTransaction(_ text: String) -> String {
-        guard AppLanguage.current == .spanish else { return text }
+        guard language == .spanish else { return text }
         let replacements: [(String, String)] = [
             ("assigned to", "asignado a"),
             ("released by", "dejado en libertad por"),

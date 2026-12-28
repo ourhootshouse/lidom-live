@@ -284,6 +284,58 @@ struct GameComment: Codable, Identifiable, Hashable {
     let teamId: Int?
     let body: String
     let createdAt: String
+    var reactions: [String: Int]
+    var viewerReactions: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case id, gamePk, nickname, teamId, body, createdAt, reactions, viewerReactions
+    }
+
+    init(
+        id: Int,
+        gamePk: Int,
+        nickname: String,
+        teamId: Int?,
+        body: String,
+        createdAt: String,
+        reactions: [String: Int] = [:],
+        viewerReactions: [String] = []
+    ) {
+        self.id = id
+        self.gamePk = gamePk
+        self.nickname = nickname
+        self.teamId = teamId
+        self.body = body
+        self.createdAt = createdAt
+        self.reactions = reactions
+        self.viewerReactions = viewerReactions
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        gamePk = try c.decode(Int.self, forKey: .gamePk)
+        nickname = try c.decode(String.self, forKey: .nickname)
+        teamId = try c.decodeIfPresent(Int.self, forKey: .teamId)
+        body = try c.decode(String.self, forKey: .body)
+        createdAt = try c.decode(String.self, forKey: .createdAt)
+        reactions = try c.decodeIfPresent([String: Int].self, forKey: .reactions) ?? [:]
+        viewerReactions = try c.decodeIfPresent([String].self, forKey: .viewerReactions) ?? []
+    }
+}
+
+struct HumanCheckChallenge: Codable, Hashable {
+    let challengeId: String
+    let promptEn: String
+    let promptEs: String
+    let token: String
+}
+
+struct ToggleReactionResponse: Codable {
+    let ok: Bool
+    let commentId: Int
+    let reactions: [String: Int]
+    let viewerReactions: [String]
 }
 
 struct GameCommentsResponse: Codable {

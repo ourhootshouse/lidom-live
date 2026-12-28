@@ -204,6 +204,14 @@ export async function verifyPassword(password: string, storedHash: string | null
   return constantTimeEqual(new Uint8Array(bits), expected);
 }
 
+const DUMMY_PASSWORD_HASH =
+  "pbkdf2_sha256$100000$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+
+export async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return toHex(new Uint8Array(digest));
+}
+
 export async function hashSessionToken(token: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   return toHex(new Uint8Array(digest));
@@ -240,6 +248,11 @@ export async function createSession(db: D1Database, userId: string): Promise<str
 export async function revokeSession(db: D1Database, token: string): Promise<void> {
   const tokenHash = await hashSessionToken(token);
   await db.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(tokenHash).run();
+}
+
+export async function pruneExpiredSessions(db: D1Database, now = new Date()): Promise<void> {
+  const cutoffIso = now.toISOString();
+  await db.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(cutoffIso).run();
 }
 
 export async function authenticateRequest(request: Request, db: D1Database): Promise<AuthUser | null> {
@@ -381,7 +394,8 @@ export async function loginWithEmail(
     .bind(emailLower)
     .first<UserRow>();
 
-  if (!row || !(await verifyPassword(input.password, row.password_hash))) {
+  const passwordValid = await verifyPassword(input.password, row?.password_hash ?? DUMMY_PASSWORD_HASH);
+  if (!row || !row.password_hash || !passwordValid) {
     throw new HttpError(401, "Invalid email or password");
   }
 
@@ -429,6 +443,7 @@ export interface VerifiedAppleClaims {
 export async function verifyAppleIdentityToken(
   identityToken: string,
   fetcher?: AppleJwksFetcher,
+  expectedRawNonce?: string | null,
 ): Promise<VerifiedAppleClaims> {
   const parts = identityToken.split(".");
   if (parts.length !== 3) {
@@ -437,7 +452,16 @@ export async function verifyAppleIdentityToken(
   const [headerB64, payloadB64, signatureB64] = parts;
 
   let header: { alg?: string; kid?: string };
-  let payload: { iss?: string; aud?: string | string[]; exp?: number; sub?: string; email?: string };
+  let payload: {
+    iss?: string;
+    aud?: string | string[];
+    exp?: number;
+    iat?: number;
+    nbf?: number;
+    nonce?: string;
+    sub?: string;
+    email?: string;
+  };
   try {
     header = JSON.parse(new TextDecoder().decode(base64UrlToBytes(headerB64)));
     payload = JSON.parse(new TextDecoder().decode(base64UrlToBytes(payloadB64)));
@@ -481,6 +505,26 @@ export async function verifyAppleIdentityToken(
   if (typeof payload.exp !== "number" || payload.exp <= nowSec) {
     throw new HttpError(401, "Apple identity token has expired");
   }
+  if (typeof payload.iat === "number" && payload.iat > nowSec + 60) {
+    throw new HttpError(401, "Apple identity token issued in the future");
+  }
+  if (typeof payload.nbf === "number" && payload.nbf > nowSec + 60) {
+    throw new HttpError(401, "Apple identity token is not yet valid");
+  }
+  if (expectedRawNonce && expectedRawNonce.length > 0) {
+    const expectedNonceHash = await sha256Hex(expectedRawNonce);
+    if (
+      typeof payload.nonce !== "string" ||
+      !constantTimeEqual(
+        new TextEncoder().encode(payload.nonce),
+        new TextEncoder().encode(expectedNonceHash),
+      )
+    ) {
+      throw new HttpError(401, "Invalid Apple sign-in nonce");
+    }
+  } else if (typeof payload.nonce === "string" && payload.nonce.length > 0) {
+    throw new HttpError(401, "Apple sign-in nonce is required");
+  }
   if (typeof payload.sub !== "string" || payload.sub.trim().length === 0) {
     throw new HttpError(401, "Missing Apple subject");
   }
@@ -511,6 +555,7 @@ export async function signInWithApple(
   db: D1Database,
   input: {
     identityToken: unknown;
+    nonce?: unknown;
     username?: unknown;
     favoriteTeamId?: unknown;
   },
@@ -519,7 +564,14 @@ export async function signInWithApple(
   if (typeof input.identityToken !== "string" || input.identityToken.trim().length < 20) {
     throw new HttpError(400, "identityToken is required");
   }
-  const claims = await verifyAppleIdentityToken(input.identityToken.trim(), jwksFetcher);
+  let rawNonce: string | null = null;
+  if (input.nonce !== undefined && input.nonce !== null && input.nonce !== "") {
+    if (typeof input.nonce !== "string" || input.nonce.length < 8 || input.nonce.length > 256) {
+      throw new HttpError(400, "Invalid Apple sign-in nonce");
+    }
+    rawNonce = input.nonce;
+  }
+  const claims = await verifyAppleIdentityToken(input.identityToken.trim(), jwksFetcher, rawNonce);
 
   const existing = await db
     .prepare(
@@ -656,8 +708,23 @@ export async function updateUserProfile(
 
 export async function deleteUserAccount(db: D1Database, userId: string): Promise<void> {
   const userDeviceKey = `usr_${userId}`;
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS comment_reactions (
+         comment_id INTEGER NOT NULL,
+         user_id TEXT NOT NULL,
+         emoji TEXT NOT NULL,
+         created_at TEXT NOT NULL DEFAULT (datetime('now')),
+         PRIMARY KEY (comment_id, user_id, emoji)
+       )`,
+    )
+    .run();
   await db.batch([
     db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM comment_reactions WHERE user_id = ?").bind(userId),
+    db
+      .prepare("DELETE FROM comment_reactions WHERE comment_id IN (SELECT id FROM game_comments WHERE user_id = ?)")
+      .bind(userId),
     db.prepare("DELETE FROM pickem_picks WHERE user_id = ? OR device_id = ?").bind(userId, userDeviceKey),
     db.prepare("DELETE FROM game_comments WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM users WHERE id = ?").bind(userId),

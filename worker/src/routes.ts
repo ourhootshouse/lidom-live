@@ -12,19 +12,36 @@ import {
   type AppleJwksFetcher,
 } from "./auth";
 import { cachedJson } from "./cache";
-import { hashIp, validateCommentBody, validateOptionalTeamId } from "./comments";
 import {
+  hashIp,
+  normalizeCommentForDedupe,
+  validateCommentBody,
+  validateOptionalTeamId,
+  validateReactionEmoji,
+} from "./comments";
+import {
+  commentExistsOnGame,
   deleteDevice,
   deleteLiveActivity,
+  getLatestCommentTimeForUser,
   insertGameComment,
   listGameComments,
   listPicksForDevice,
   listPicksForUser,
+  listRecentCommentBodiesForGame,
+  listRecentCommentBodiesForUser,
+  toggleCommentReaction,
   upsertDevice,
   upsertLiveActivity,
   upsertPickemPick,
 } from "./db";
-import { currentLidomSeason, defaultSeason, type AppEnv } from "./env";
+import { currentLidomSeason, defaultSeason, leagueId, turnstileHostnames, type AppEnv } from "./env";
+import {
+  createHumanCheck,
+  verifyRegistrationHumanCheck,
+  verifyTurnstileToken,
+  type TurnstileFetch,
+} from "./humanCheck";
 import {
   calendarDaySpan,
   emptyHeadResponse,
@@ -58,13 +75,93 @@ import {
 import { buildMlbWatch, enrichGameDetailWithMlbWatch, enrichRosterWithMlbWatch } from "./mlbWatch";
 import { flattenSchedule, normalizeGameDetail, normalizeRoster } from "./normalize";
 import { buildPickemLeaderboard, computeStatsFromPicks, gradePendingPicks } from "./pickem";
-import { clientIp, enforceRateLimit } from "./rateLimit";
+import {
+  clientIp,
+  COMMENT_COOLDOWN_MS,
+  COMMENT_HOURLY_LIMIT,
+  COMMENT_RATE_LIMIT,
+  enforceKeyedRateLimit,
+  enforceRateLimit,
+  HOUR_WINDOW_MS,
+  RATE_LIMIT_WINDOW_MS,
+  REACTION_RATE_LIMIT,
+} from "./rateLimit";
 import { buildStandings } from "./standings";
 import { isLidomTeamId, LIDOM_TEAMS } from "./teams";
 
 export interface RouteDeps {
   mlb?: MlbFetcher;
   appleJwks?: AppleJwksFetcher;
+  turnstileFetch?: TurnstileFetch;
+  nowMs?: () => number;
+}
+
+type GameLookupResult =
+  | { ok: true; game: ReturnType<typeof flattenSchedule>[number] }
+  | { ok: false; status: number; message: string; code?: string };
+
+async function lookupLidomGameByPk(env: AppEnv, mlb: MlbFetcher, gamePk: number): Promise<GameLookupResult> {
+  const expectedLeague = Number(leagueId(env));
+  const result = await cachedJson<GameLookupResult>(env.DB, `game-schedule:${gamePk}`, 12, async () => {
+    let payload: unknown;
+    try {
+      payload = await mlb(`/schedule?gamePk=${gamePk}&hydrate=linescore,probablePitcher,flags,team`);
+    } catch {
+      return { ok: false, status: 404, message: "Game not found", code: "GAME_NOT_FOUND" };
+    }
+
+    const dates = ((payload as { dates?: Array<{ games?: Array<Record<string, unknown>> }> })?.dates ?? []);
+    let rawGame: Record<string, unknown> | null = null;
+    for (const d of dates) {
+      for (const g of d.games ?? []) {
+        if (Number(g.gamePk) === gamePk) {
+          rawGame = g;
+          break;
+        }
+      }
+      if (rawGame) break;
+    }
+    if (!rawGame) {
+      return { ok: false, status: 404, message: "Game not found", code: "GAME_NOT_FOUND" };
+    }
+
+    const teams = rawGame.teams as
+      | {
+          away?: { team?: { id?: number; league?: { id?: number } } };
+          home?: { team?: { id?: number; league?: { id?: number } } };
+        }
+      | undefined;
+    const rawLeagueIds = [
+      (rawGame.league as { id?: number } | undefined)?.id,
+      teams?.away?.team?.league?.id,
+      teams?.home?.team?.league?.id,
+    ].filter((id): id is number => typeof id === "number");
+
+    if (rawLeagueIds.some((id) => id !== expectedLeague)) {
+      return { ok: false, status: 400, message: "Game is not a LIDOM game", code: "NOT_LIDOM_GAME" };
+    }
+
+    const game = flattenSchedule(payload).find((g) => g.gamePk === gamePk) ?? null;
+    if (!game) {
+      return { ok: false, status: 404, message: "Game not found", code: "GAME_NOT_FOUND" };
+    }
+    if (!isLidomTeamId(game.away.id) || !isLidomTeamId(game.home.id)) {
+      return { ok: false, status: 400, message: "Game is not a LIDOM game", code: "NOT_LIDOM_GAME" };
+    }
+
+    return { ok: true, game };
+  });
+  return result;
+}
+
+function originHost(request: Request): string | null {
+  const origin = request.headers.get("Origin")?.trim();
+  if (!origin) return null;
+  try {
+    return new URL(origin).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
 }
 
 function seasonParam(url: URL, env: AppEnv): string | Response {
@@ -121,6 +218,7 @@ export async function handleApi(request: Request, env: AppEnv, deps: RouteDeps =
 async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Promise<Response> {
   const url = new URL(request.url);
   const mlb = deps.mlb ?? createMlbFetcher(env);
+  const nowMs = deps.nowMs ?? (() => Date.now());
   const read = isReadMethod(request.method);
   const head = request.method === "HEAD";
 
@@ -133,13 +231,18 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
   }
 
   const isCommentPost = request.method === "POST" && /^\/api\/games\/[^/]+\/comments$/.test(url.pathname);
+  const isReactionPost =
+    request.method === "POST" && /^\/api\/games\/[^/]+\/comments\/\d+\/reactions$/.test(url.pathname);
   const isStrictAuth =
     request.method === "POST" &&
     (url.pathname === "/api/auth/login" ||
       url.pathname === "/api/auth/register" ||
       url.pathname === "/api/auth/apple");
   const isUsernameCheck = read && url.pathname === "/api/auth/username-available";
-  if (read || request.method === "POST" || request.method === "PATCH" || request.method === "DELETE") {
+  if (
+    !isReactionPost &&
+    (read || request.method === "POST" || request.method === "PATCH" || request.method === "DELETE")
+  ) {
     const kind = isStrictAuth
       ? "auth"
       : isCommentPost
@@ -151,7 +254,7 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
             request.method === "DELETE"
           ? "write"
           : "read";
-    const limited = await enforceRateLimit(env.DB, request, kind);
+    const limited = await enforceRateLimit(env.DB, request, kind, nowMs());
     if (limited) return finish(limited);
   }
 
@@ -174,13 +277,29 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
     return finish(json(result));
   }
 
+  if (url.pathname === "/api/auth/human-check" && read) {
+    const challenge = await createHumanCheck(env, nowMs());
+    return finish(json(challenge));
+  }
+
   if (url.pathname === "/api/auth/register" && request.method === "POST") {
     const body = await readJson<{
       email?: unknown;
       password?: unknown;
       username?: unknown;
       favoriteTeamId?: unknown;
-    }>(request);
+      turnstileToken?: unknown;
+      "cf-turnstile-response"?: unknown;
+      humanCheckToken?: unknown;
+      humanCheckAnswer?: unknown;
+      website?: unknown;
+      hp?: unknown;
+    }>(request, 4096);
+    await verifyRegistrationHumanCheck(env, body, {
+      remoteIp: clientIp(request),
+      fetchImpl: deps.turnstileFetch,
+      nowMs: nowMs(),
+    });
     const result = await registerWithEmail(env.DB, {
       email: body.email,
       password: body.password,
@@ -199,6 +318,7 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
   if (url.pathname === "/api/auth/apple" && request.method === "POST") {
     const body = await readJson<{
       identityToken?: unknown;
+      nonce?: unknown;
       username?: unknown;
       favoriteTeamId?: unknown;
     }>(request, 8192);
@@ -206,6 +326,7 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
       env.DB,
       {
         identityToken: body.identityToken,
+        nonce: body.nonce,
         username: body.username,
         favoriteTeamId: body.favoriteTeamId,
       },
@@ -278,6 +399,38 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
     return finish(withCacheHeaders(json({ date, live, games }), 12));
   }
 
+  // Feature #1b: Comment Reactions
+  const reactionMatch = url.pathname.match(/^\/api\/games\/([^/]+)\/comments\/(\d+)\/reactions$/);
+  if (reactionMatch && request.method === "POST") {
+    const gamePk = parseGamePk(reactionMatch[1]);
+    if (gamePk == null) return errorResponse(400, "gamePk must be a positive integer with at most 10 digits");
+    const commentId = Number(reactionMatch[2]);
+    if (!Number.isSafeInteger(commentId) || commentId < 1) {
+      return errorResponse(400, "commentId must be a positive integer");
+    }
+
+    const user = await requireAuth(request, env.DB);
+    const limited = await enforceKeyedRateLimit(
+      env.DB,
+      `reaction-user:${user.id}`,
+      REACTION_RATE_LIMIT,
+      RATE_LIMIT_WINDOW_MS,
+      nowMs(),
+      { code: "REACTION_RATE_LIMIT", message: "Too many reactions — please slow down" },
+    );
+    if (limited) return limited;
+
+    const body = await readJson<{ emoji?: unknown }>(request);
+    const emoji = validateReactionEmoji(body.emoji);
+    const exists = await commentExistsOnGame(env.DB, gamePk, commentId);
+    if (!exists) {
+      return errorResponse(404, "Comment not found");
+    }
+
+    const result = await toggleCommentReaction(env.DB, commentId, user.id, emoji);
+    return json({ ok: true, commentId, ...result });
+  }
+
   // Feature #1: Live Game-Thread Comments
   const commentsMatch = url.pathname.match(/^\/api\/games\/([^/]+)\/comments$/);
   if (commentsMatch) {
@@ -290,17 +443,119 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
       if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
         return finish(errorResponse(400, "limit must be an integer between 1 and 100"));
       }
-      const comments = await listGameComments(env.DB, gamePk, limit);
+      const viewer = await authenticateRequest(request, env.DB);
+      const comments = await listGameComments(env.DB, gamePk, limit, viewer?.id);
       return finish(json({ gamePk, comments }));
     }
 
     if (request.method === "POST") {
       const user = await requireAuth(request, env.DB);
-      const body = await readJson<{ body?: unknown; teamId?: unknown }>(request);
+      const body = await readJson<{
+        body?: unknown;
+        teamId?: unknown;
+        turnstileToken?: unknown;
+        "cf-turnstile-response"?: unknown;
+      }>(request, 4096);
+
+      const tsToken = body.turnstileToken ?? body["cf-turnstile-response"];
+      const reqOriginHost = originHost(request);
+      const webOriginRequiresTurnstile =
+        Boolean(env.TURNSTILE_SECRET) && reqOriginHost !== null && turnstileHostnames(env).has(reqOriginHost);
+
+      if (typeof tsToken === "string" && tsToken.trim().length > 0 && env.TURNSTILE_SECRET) {
+        await verifyTurnstileToken(env, tsToken.trim(), {
+          expectedAction: "comment",
+          remoteIp: clientIp(request),
+          fetchImpl: deps.turnstileFetch,
+        });
+      } else if (webOriginRequiresTurnstile) {
+        return errorResponse(403, "Human verification is required to post comments", {
+          code: "TURNSTILE_REQUIRED",
+        });
+      }
+
       const text = validateCommentBody(body.body);
       const teamId =
         body.teamId !== undefined ? validateOptionalTeamId(body.teamId) : user.favoriteTeamId;
-      const ipHash = await hashIp(clientIp(request));
+
+      // Verify gamePk is a real LIDOM game
+      const gameCheck = await lookupLidomGameByPk(env, mlb, gamePk);
+      if (!gameCheck.ok) {
+        return errorResponse(gameCheck.status, gameCheck.message, gameCheck.code ? { code: gameCheck.code } : undefined);
+      }
+
+      const now = nowMs();
+
+      // Anti-spam: 10-second per-user cooldown
+      const latestAt = await getLatestCommentTimeForUser(env.DB, user.id);
+      if (latestAt) {
+        const elapsed = now - Date.parse(latestAt);
+        if (elapsed >= 0 && elapsed < COMMENT_COOLDOWN_MS) {
+          const retryAfter = Math.max(1, Math.ceil((COMMENT_COOLDOWN_MS - elapsed) / 1000));
+          return json(
+            {
+              error: `Please wait ${retryAfter}s before posting another comment`,
+              code: "COMMENT_COOLDOWN",
+              retryAfter,
+            },
+            { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(retryAfter) } },
+          );
+        }
+      }
+
+      // Anti-spam: per-user 5/min & 30/hour + per-IP 30/hour (per-IP 5/min already enforced above)
+      const ip = clientIp(request);
+      const userMinLimited = await enforceKeyedRateLimit(
+        env.DB,
+        `comment-user:${user.id}`,
+        COMMENT_RATE_LIMIT,
+        RATE_LIMIT_WINDOW_MS,
+        now,
+        { code: "COMMENT_RATE_LIMIT", message: "You are commenting too quickly — please wait a minute" },
+      );
+      if (userMinLimited) return userMinLimited;
+
+      const userHourLimited = await enforceKeyedRateLimit(
+        env.DB,
+        `comment-user-hour:${user.id}`,
+        COMMENT_HOURLY_LIMIT,
+        HOUR_WINDOW_MS,
+        now,
+        { code: "COMMENT_RATE_LIMIT", message: "Hourly comment limit reached — please try again later" },
+      );
+      if (userHourLimited) return userHourLimited;
+
+      const ipHourLimited = await enforceKeyedRateLimit(
+        env.DB,
+        `comment-ip-hour:${ip}`,
+        COMMENT_HOURLY_LIMIT,
+        HOUR_WINDOW_MS,
+        now,
+        { code: "COMMENT_RATE_LIMIT", message: "Hourly comment limit reached — please try again later" },
+      );
+      if (ipHourLimited) return ipHourLimited;
+
+      // Anti-spam: duplicate message blocking (5m per user, 60s global on same game)
+      const normalized = normalizeCommentForDedupe(text);
+      const userRecent = await listRecentCommentBodiesForUser(
+        env.DB,
+        user.id,
+        new Date(now - 5 * 60 * 1000).toISOString(),
+      );
+      if (userRecent.some((b) => normalizeCommentForDedupe(b) === normalized)) {
+        return errorResponse(409, "You already posted this comment recently", { code: "COMMENT_DUPLICATE" });
+      }
+
+      const gameRecent = await listRecentCommentBodiesForGame(
+        env.DB,
+        gamePk,
+        new Date(now - 60 * 1000).toISOString(),
+      );
+      if (gameRecent.some((b) => normalizeCommentForDedupe(b) === normalized)) {
+        return errorResponse(409, "This exact comment was just posted", { code: "COMMENT_DUPLICATE_GLOBAL" });
+      }
+
+      const ipHash = await hashIp(ip);
       const comment = await insertGameComment(env.DB, {
         gamePk,
         userId: user.id,
@@ -415,8 +670,14 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
         return finish(errorResponse(400, "deviceId must be 8 to 64 alphanumeric, dash, or underscore characters"));
       }
 
-      await gradePendingPicks(env, mlb, todayAst());
       const user = await authenticateRequest(request, env.DB);
+      if (deviceId && deviceId.startsWith("usr_")) {
+        if (!user || user.id !== deviceId.slice(4)) {
+          return finish(errorResponse(401, "Authentication required to view user picks"));
+        }
+      }
+
+      await gradePendingPicks(env, mlb, todayAst());
       const allUserPicks = user
         ? await listPicksForUser(env.DB, user.id)
         : deviceId
@@ -438,28 +699,32 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
 
       const gamePk = parseGamePk(body.gamePk);
       if (gamePk == null) return errorResponse(400, "gamePk must be a positive integer with at most 10 digits");
-      const gameDate = typeof body.gameDate === "string" ? body.gameDate : null;
-      if (!isValidCalendarDate(gameDate)) {
-        return errorResponse(400, "gameDate must be a real YYYY-MM-DD calendar date");
-      }
       const pickedTeamId = Number(body.pickedTeamId);
       if (!isLidomTeamId(pickedTeamId)) {
         return errorResponse(400, "Unknown LIDOM pickedTeamId");
       }
 
-      // Check game lock status via schedule
-      const games = await cachedJson(env.DB, `scores:${gameDate}`, 12, async () => {
-        const payload = await mlb(schedulePath(env, { date: gameDate }));
-        return flattenSchedule(payload);
-      });
-      const game = games.find((g) => g.gamePk === gamePk);
-      if (game) {
-        if (game.away.id !== pickedTeamId && game.home.id !== pickedTeamId) {
-          return errorResponse(400, "pickedTeamId must be one of the teams in this game");
-        }
-        if (game.abstractState === "Live" || game.abstractState === "Final") {
-          return errorResponse(409, "Picks are locked once the game has started");
-        }
+      // Look up the game directly by gamePk so client gameDate cannot bypass lock or team checks.
+      const lookup = await lookupLidomGameByPk(env, mlb, gamePk);
+      if (!lookup.ok) {
+        return errorResponse(lookup.status, lookup.message, lookup.code ? { code: lookup.code } : undefined);
+      }
+      const { game } = lookup;
+
+      if (game.away.id !== pickedTeamId && game.home.id !== pickedTeamId) {
+        return errorResponse(400, "pickedTeamId must be one of the teams in this game");
+      }
+      if (game.abstractState === "Live" || game.abstractState === "Final") {
+        return errorResponse(409, "Picks are locked once the game has started");
+      }
+
+      const officialGameDate =
+        (isValidCalendarDate(game.officialDate) ? game.officialDate : null) ??
+        (typeof game.startTime === "string" && isValidCalendarDate(game.startTime.slice(0, 10))
+          ? game.startTime.slice(0, 10)
+          : null);
+      if (!officialGameDate) {
+        return errorResponse(400, "Unable to determine official game date");
       }
 
       const pick = await upsertPickemPick(env.DB, {
@@ -467,7 +732,7 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
         userId: user.id,
         nickname: user.username,
         gamePk,
-        gameDate,
+        gameDate: officialGameDate,
         pickedTeamId,
       });
       const allUserPicks = await listPicksForUser(env.DB, user.id);

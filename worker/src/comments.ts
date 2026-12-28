@@ -1,5 +1,8 @@
 import { HttpError } from "./http";
 import { isLidomTeamId } from "./teams";
+import type { ReactionEmoji } from "./types";
+
+export const ALLOWED_REACTION_EMOJIS: readonly ReactionEmoji[] = ["🔥", "⚾", "👏", "😂"] as const;
 
 // Hard slurs (English + Spanish) that are rejected outright.
 const BLOCKED_SLURS = [
@@ -32,11 +35,21 @@ const MASKED_PROFANITY = [
   /\bv+e+r+g+a+s?\b/gi,
 ];
 
+// URL / spam link patterns blocked in comments.
+const SPAM_URL_PATTERNS = [
+  /https?:\/\//i,
+  /\bwww\.[a-z0-9-]+\.[a-z]{2,}/i,
+  /\b[a-z0-9][a-z0-9-]{0,62}\.(com|net|org|io|xyz|co|gg|me|tv|info|biz|ru|cn|tk|ml|ga|cf|top|club|online|site|link|click)(?:\/|$|\s|[.,!?)])/i,
+];
+
+// 8 or more identical characters in a row (flood spam).
+const EXCESSIVE_REPETITION = /(.)\1{7,}/u;
+
 export function sanitizeCommentText(raw: string): string {
   const collapsed = raw.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim();
   for (const pattern of BLOCKED_SLURS) {
     if (pattern.test(collapsed)) {
-      throw new HttpError(400, "Comment contains prohibited language");
+      throw new HttpError(400, "Comment contains prohibited language", { code: "PROHIBITED_LANGUAGE" });
     }
   }
   let cleaned = collapsed;
@@ -61,11 +74,33 @@ export function validateCommentBody(raw: unknown): string {
   if (typeof raw !== "string") {
     throw new HttpError(400, "body is required");
   }
-  const cleaned = sanitizeCommentText(raw);
+  const collapsed = raw.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim();
+  for (const pattern of SPAM_URL_PATTERNS) {
+    if (pattern.test(collapsed)) {
+      throw new HttpError(400, "Links and URLs are not allowed in comments", { code: "SPAM_LINK" });
+    }
+  }
+  if (EXCESSIVE_REPETITION.test(collapsed)) {
+    throw new HttpError(400, "Please avoid repeating the same character excessively", {
+      code: "SPAM_REPETITION",
+    });
+  }
+  const cleaned = sanitizeCommentText(collapsed);
   if (cleaned.length < 1 || cleaned.length > 280) {
     throw new HttpError(400, "body must be between 1 and 280 characters");
   }
   return cleaned;
+}
+
+export function normalizeCommentForDedupe(text: string): string {
+  return text.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+export function validateReactionEmoji(raw: unknown): ReactionEmoji {
+  if (typeof raw !== "string" || !(ALLOWED_REACTION_EMOJIS as readonly string[]).includes(raw)) {
+    throw new HttpError(400, "Unsupported reaction emoji", { code: "INVALID_REACTION" });
+  }
+  return raw as ReactionEmoji;
 }
 
 export function validateOptionalTeamId(raw: unknown): number | null {

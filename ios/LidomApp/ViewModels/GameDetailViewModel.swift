@@ -85,4 +85,35 @@ final class GameDetailViewModel: ObservableObject {
             return false
         }
     }
+
+    func toggleReaction(commentId: Int, emoji: String, preferences: PreferencesStore) async {
+        guard let idx = comments.firstIndex(where: { $0.id == commentId }) else { return }
+        let previous = comments[idx]
+        var updated = previous
+        if let existingIdx = updated.viewerReactions.firstIndex(of: emoji) {
+            updated.viewerReactions.remove(at: existingIdx)
+            let nextCount = (updated.reactions[emoji] ?? 1) - 1
+            if nextCount > 0 { updated.reactions[emoji] = nextCount }
+            else { updated.reactions.removeValue(forKey: emoji) }
+        } else {
+            updated.viewerReactions.append(emoji)
+            updated.reactions[emoji] = (updated.reactions[emoji] ?? 0) + 1
+        }
+        comments[idx] = updated
+        commentError = nil
+
+        api.configure(baseURLString: preferences.backendURL, useMockData: preferences.useMockData)
+        do {
+            let res = try await api.toggleCommentReaction(gamePk: gamePk, commentId: commentId, emoji: emoji)
+            if let currentIdx = comments.firstIndex(where: { $0.id == commentId }) {
+                comments[currentIdx].reactions = res.reactions
+                comments[currentIdx].viewerReactions = res.viewerReactions
+            }
+        } catch {
+            if let currentIdx = comments.firstIndex(where: { $0.id == commentId }) {
+                comments[currentIdx] = previous
+            }
+            commentError = error.localizedDescription
+        }
+    }
 }

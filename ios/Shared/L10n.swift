@@ -466,6 +466,9 @@ enum L10n {
         pick("No se pudo completar el inicio con Apple.", "Could not complete Sign in with Apple.")
     }
     static var orDivider: String { pick("o con correo", "or with email") }
+    static var humanCheckLabel: String { pick("Verificación humana", "Human check") }
+    static var humanCheckPlaceholder: String { pick("Tu respuesta...", "Your answer...") }
+    static var humanCheckRefresh: String { pick("Nueva pregunta", "New question") }
 
     // MARK: - MLB Watch
     static var mlbOnlyFilter: String { pick("Solo MLB", "MLB Only") }

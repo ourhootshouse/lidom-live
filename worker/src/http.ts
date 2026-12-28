@@ -55,7 +55,7 @@ export function isAuthPath(pathname: string): boolean {
 
 export function isCommunityPath(pathname: string): boolean {
   if (pathname === "/api/pickem") return true;
-  if (/^\/api\/games\/[^/]+\/comments$/.test(pathname)) return true;
+  if (/^\/api\/games\/[^/]+\/comments(\/\d+\/reactions)?$/.test(pathname)) return true;
   return false;
 }
 

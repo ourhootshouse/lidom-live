@@ -1,6 +1,8 @@
 import AuthenticationServices
 import Combine
+import CryptoKit
 import Foundation
+import Security
 
 @MainActor
 final class AuthStore: ObservableObject {
@@ -11,6 +13,7 @@ final class AuthStore: ObservableObject {
     @Published var showAuthSheet: Bool = false
 
     let api: APIClient
+    private var currentAppleNonce: String?
 
     var isSignedIn: Bool { currentUser != nil }
 
@@ -43,7 +46,40 @@ final class AuthStore: ObservableObject {
         return try? await api.checkUsernameAvailable(username)
     }
 
-    func register(email: String, password: String, username: String, preferences: PreferencesStore) async -> Bool {
+    func fetchHumanCheck(preferences: PreferencesStore) async -> HumanCheckChallenge? {
+        api.configure(baseURLString: preferences.backendURL, useMockData: preferences.useMockData)
+        return try? await api.fetchHumanCheck()
+    }
+
+    func prepareAppleSignInRequest(_ request: ASAuthorizationAppleIDRequest) {
+        let rawNonce = Self.randomNonceString()
+        currentAppleNonce = rawNonce
+        request.requestedScopes = [.email]
+        request.nonce = Self.sha256Hex(rawNonce)
+    }
+
+    private static func randomNonceString(byteCount: Int = 32) -> String {
+        var bytes = [UInt8](repeating: 0, count: byteCount)
+        let status = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        if status == errSecSuccess {
+            return bytes.map { String(format: "%02x", $0) }.joined()
+        }
+        return UUID().uuidString.replacingOccurrences(of: "-", with: "")
+    }
+
+    private static func sha256Hex(_ input: String) -> String {
+        let digest = SHA256.hash(data: Data(input.utf8))
+        return digest.map { String(format: "%02x", $0) }.joined()
+    }
+
+    func register(
+        email: String,
+        password: String,
+        username: String,
+        humanCheckToken: String,
+        humanCheckAnswer: String,
+        preferences: PreferencesStore
+    ) async -> Bool {
         api.configure(baseURLString: preferences.backendURL, useMockData: preferences.useMockData)
         isBusy = true
         errorMessage = nil
@@ -53,7 +89,9 @@ final class AuthStore: ObservableObject {
                 email: email.trimmingCharacters(in: .whitespacesAndNewlines),
                 password: password,
                 username: username.trimmingCharacters(in: .whitespacesAndNewlines),
-                favoriteTeamId: preferences.favoriteTeamId
+                favoriteTeamId: preferences.favoriteTeamId,
+                humanCheckToken: humanCheckToken,
+                humanCheckAnswer: humanCheckAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
             )
             KeychainStore.writeSessionToken(res.sessionToken)
             currentUser = res.user
@@ -107,9 +145,12 @@ final class AuthStore: ObservableObject {
             isBusy = true
             errorMessage = nil
             defer { isBusy = false }
+            let rawNonce = currentAppleNonce
+            currentAppleNonce = nil
             do {
                 let res = try await api.signInWithApple(
                     identityToken: identityToken,
+                    nonce: rawNonce,
                     favoriteTeamId: preferences.favoriteTeamId
                 )
                 KeychainStore.writeSessionToken(res.sessionToken)

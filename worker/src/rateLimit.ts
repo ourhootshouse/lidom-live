@@ -3,9 +3,13 @@ import { json } from "./http";
 export type RateLimitKind = "read" | "write" | "comment" | "auth";
 
 export const RATE_LIMIT_WINDOW_MS = 60_000;
+export const HOUR_WINDOW_MS = 60 * 60 * 1000;
 export const READ_RATE_LIMIT = 120;
 export const WRITE_RATE_LIMIT = 20;
-export const COMMENT_RATE_LIMIT = 10;
+export const COMMENT_RATE_LIMIT = 5;
+export const COMMENT_HOURLY_LIMIT = 30;
+export const COMMENT_COOLDOWN_MS = 10_000;
+export const REACTION_RATE_LIMIT = 30;
 export const AUTH_RATE_LIMIT = 10;
 
 const initializedDbs = new WeakSet<D1Database>();
@@ -23,8 +27,12 @@ async function ensureRateLimitTable(db: D1Database): Promise<void> {
 
 export async function pruneExpiredRateLimits(db: D1Database, nowMs = Date.now()): Promise<void> {
   await ensureRateLimitTable(db);
-  const cutoff = Math.floor(nowMs / RATE_LIMIT_WINDOW_MS) * RATE_LIMIT_WINDOW_MS - RATE_LIMIT_WINDOW_MS * 2;
-  await db.prepare("DELETE FROM rate_limits WHERE window_start < ?").bind(cutoff).run();
+  const minuteCutoff = Math.floor(nowMs / RATE_LIMIT_WINDOW_MS) * RATE_LIMIT_WINDOW_MS - RATE_LIMIT_WINDOW_MS * 2;
+  const hourCutoff = Math.floor(nowMs / HOUR_WINDOW_MS) * HOUR_WINDOW_MS - HOUR_WINDOW_MS * 2;
+  await db
+    .prepare("DELETE FROM rate_limits WHERE (ip NOT LIKE '%-hour:%' AND window_start < ?) OR window_start < ?")
+    .bind(minuteCutoff, hourCutoff)
+    .run();
 }
 
 export function clientIp(request: Request): string {
@@ -42,17 +50,17 @@ function limitForKind(kind: RateLimitKind): number {
   return READ_RATE_LIMIT;
 }
 
-export async function enforceRateLimit(
+export async function enforceKeyedRateLimit(
   db: D1Database,
-  request: Request,
-  kind: RateLimitKind,
+  key: string,
+  limit: number,
+  windowMs: number,
   nowMs = Date.now(),
+  extra?: { code?: string; message?: string },
 ): Promise<Response | null> {
   await ensureRateLimitTable(db);
 
-  const windowStart = Math.floor(nowMs / RATE_LIMIT_WINDOW_MS) * RATE_LIMIT_WINDOW_MS;
-  const key = `${kind}:${clientIp(request)}`;
-  const limit = limitForKind(kind);
+  const windowStart = Math.floor(nowMs / windowMs) * windowMs;
 
   await db
     .prepare(
@@ -74,9 +82,14 @@ export async function enforceRateLimit(
   }
 
   if (count > limit) {
-    const retryAfter = Math.max(1, Math.ceil((windowStart + RATE_LIMIT_WINDOW_MS - nowMs) / 1000));
+    const retryAfter = Math.max(1, Math.ceil((windowStart + windowMs - nowMs) / 1000));
     return json(
-      { error: "Too many requests", retryAfter, limit },
+      {
+        error: extra?.message ?? "Too many requests",
+        ...(extra?.code ? { code: extra.code } : {}),
+        retryAfter,
+        limit,
+      },
       {
         status: 429,
         headers: {
@@ -88,4 +101,15 @@ export async function enforceRateLimit(
   }
 
   return null;
+}
+
+export async function enforceRateLimit(
+  db: D1Database,
+  request: Request,
+  kind: RateLimitKind,
+  nowMs = Date.now(),
+): Promise<Response | null> {
+  const key = `${kind}:${clientIp(request)}`;
+  const limit = limitForKind(kind);
+  return enforceKeyedRateLimit(db, key, limit, RATE_LIMIT_WINDOW_MS, nowMs);
 }

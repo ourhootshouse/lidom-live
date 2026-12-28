@@ -256,6 +256,8 @@ export interface RosterResponse {
   groups: RosterGroup[];
 }
 
+export type ReactionEmoji = "🔥" | "⚾" | "👏" | "😂";
+
 export interface GameComment {
   id: number;
   gamePk: number;
@@ -263,6 +265,15 @@ export interface GameComment {
   teamId: number | null;
   body: string;
   createdAt: string;
+  reactions?: Record<string, number>;
+  viewerReactions?: string[];
+}
+
+export interface HumanCheckChallenge {
+  challengeId: string;
+  promptEn: string;
+  promptEs: string;
+  token: string;
 }
 
 export interface GameCommentsResponse {

@@ -230,14 +230,17 @@ export interface AuthUser {
   createdAt: string;
 }
 
+export type ReactionEmoji = "🔥" | "⚾" | "👏" | "😂";
+
 export interface GameComment {
   id: number;
   gamePk: number;
-  userId?: string | null;
   nickname: string;
   teamId: number | null;
   body: string;
   createdAt: string;
+  reactions: Record<string, number>;
+  viewerReactions: string[];
 }
 
 export interface GameCommentsResponse {

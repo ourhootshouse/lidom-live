@@ -4,6 +4,8 @@ import type {
   GameComment,
   GameCommentsResponse,
   GameDetail,
+  HumanCheckChallenge,
+  ReactionEmoji,
   PickemPick,
   PickemResponse,
   PickemStats,
@@ -185,11 +187,19 @@ export async function checkUsernameAvailable(
   );
 }
 
+export async function fetchHumanCheck(): Promise<HumanCheckChallenge> {
+  return getJson<HumanCheckChallenge>("/api/auth/human-check");
+}
+
 export async function registerAccount(input: {
   email: string;
   password: string;
   username: string;
   favoriteTeamId?: number | null;
+  turnstileToken?: string;
+  humanCheckToken?: string;
+  humanCheckAnswer?: string;
+  website?: string;
 }): Promise<{ ok: boolean; user: AuthUser; sessionToken: string }> {
   return sendJson("POST", "/api/auth/register", input, false);
 }
@@ -224,16 +234,25 @@ export async function deleteAccount(): Promise<void> {
 
 export async function fetchComments(gamePk: number, limit = 50): Promise<GameCommentsResponse> {
   assertGamePk(gamePk);
-  return getJson<GameCommentsResponse>(`/api/games/${gamePk}/comments`, { limit: String(limit) });
+  return getJson<GameCommentsResponse>(`/api/games/${gamePk}/comments`, { limit: String(limit) }, true);
 }
 
 export async function postComment(
   gamePk: number,
-  input: { teamId: number | null; body: string },
+  input: { teamId: number | null; body: string; turnstileToken?: string },
 ): Promise<GameComment> {
   assertGamePk(gamePk);
   const res = await sendJson<{ ok: boolean; comment: GameComment }>("POST", `/api/games/${gamePk}/comments`, input, true);
   return res.comment;
+}
+
+export async function toggleCommentReaction(
+  gamePk: number,
+  commentId: number,
+  emoji: ReactionEmoji,
+): Promise<{ commentId: number; reactions: Record<string, number>; viewerReactions: string[] }> {
+  assertGamePk(gamePk);
+  return sendJson("POST", `/api/games/${gamePk}/comments/${commentId}/reactions`, { emoji }, true);
 }
 
 export async function fetchPickem(date: string, deviceId?: string): Promise<PickemResponse> {

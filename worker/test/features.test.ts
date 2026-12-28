@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { COMMENT_RATE_LIMIT } from "../src/rateLimit";
 import { handleApi } from "../src/routes";
-import { testEnv } from "./helpers";
+import { solveTestHumanCheck, testEnv } from "./helpers";
 
 const ctx = {} as ExecutionContext;
 
@@ -11,7 +11,7 @@ async function createTestToken(env: ReturnType<typeof testEnv>, username: string
     new Request("https://lidom.test/api/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json", "CF-Connecting-IP": ip },
-      body: JSON.stringify({ email, password: "Password123!", username, favoriteTeamId: 672 }),
+      body: JSON.stringify({ email, password: "Password123!", username, favoriteTeamId: 672, ...(await solveTestHumanCheck(env)) }),
     }),
     env,
   );
@@ -48,7 +48,8 @@ describe("game-thread comments", () => {
   it("creates, filters profanity, and lists comments for a game", async () => {
     const env = testEnv();
     const token = await createTestToken(env, "ElTigreRD", "tigre@example.com", "198.51.100.4");
-    const post = await worker.fetch(
+    const gameSchedule = sampleSchedule([{ gamePk: 876312, abstractState: "Live", awayId: 671, homeId: 672 }]);
+    const post = await handleApi(
       new Request("https://lidom.test/api/games/876312/comments", {
         method: "POST",
         headers: {
@@ -62,10 +63,9 @@ describe("game-thread comments", () => {
         }),
       }),
       env,
-      ctx,
+      { mlb: async () => gameSchedule },
     );
     expect(post.status).toBe(201);
-    expect(post.headers.get("Access-Control-Allow-Origin")).toBe("*");
     const created = (await post.json()) as { ok: boolean; comment: { body: string; nickname: string; teamId: number } };
     expect(created.ok).toBe(true);
     expect(created.comment.nickname).toBe("ElTigreRD");
@@ -98,7 +98,9 @@ describe("game-thread comments", () => {
     );
     expect(emptyBody.status).toBe(400);
 
+    const gameSchedule = sampleSchedule([{ gamePk: 876312, abstractState: "Live", awayId: 671, homeId: 672 }]);
     let last = new Response();
+    const baseMs = Math.floor(Date.now() / 60_000) * 60_000;
     for (let i = 0; i < COMMENT_RATE_LIMIT + 1; i += 1) {
       last = await handleApi(
         new Request("https://lidom.test/api/games/876312/comments", {
@@ -111,6 +113,7 @@ describe("game-thread comments", () => {
           body: JSON.stringify({ body: `Comentario ${i}` }),
         }),
         env,
+        { mlb: async () => gameSchedule, nowMs: () => baseMs + i * 11_000 },
       );
     }
     expect(last.status).toBe(429);

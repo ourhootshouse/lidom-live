@@ -93,3 +93,22 @@ export const liveScheduleGame = {
     innings: [{ num: 1, away: { runs: 1 }, home: { runs: 0 } }],
   },
 };
+
+const TEST_ANSWERS: Record<string, string> = {
+  "3 outs + 2 outs = ?": "5",
+  "How many strikes for a strikeout?": "3",
+  "How many balls for a walk?": "4",
+  "How many outs per half-inning?": "3",
+  "2 runs + 3 runs = ?": "5",
+  "4 hits + 2 hits = ?": "6",
+  "How many innings in a standard baseball game?": "9",
+  "How many bases on a diamond (including home)?": "4",
+};
+
+export async function solveTestHumanCheck(env: AppEnv): Promise<{ humanCheckToken: string; humanCheckAnswer: string }> {
+  const { createHumanCheck } = await import("../src/humanCheck");
+  const challenge = await createHumanCheck(env);
+  const answer = TEST_ANSWERS[challenge.promptEn];
+  if (!answer) throw new Error(`No test answer for prompt: ${challenge.promptEn}`);
+  return { humanCheckToken: challenge.token, humanCheckAnswer: answer };
+}

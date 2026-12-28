@@ -1,3 +1,4 @@
+import { HttpError } from "./http";
 import type { GameComment, GameStateSnapshot, PickemPick, PickResult } from "./types";
 
 export interface DeviceRecord {
@@ -248,15 +249,34 @@ export async function ensureCommunityTables(db: D1Database): Promise<void> {
   await db
     .prepare("CREATE INDEX IF NOT EXISTS idx_pickem_picks_device_date ON pickem_picks (device_id, game_date DESC)")
     .run();
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS comment_reactions (
+         comment_id INTEGER NOT NULL,
+         user_id TEXT NOT NULL,
+         emoji TEXT NOT NULL,
+         created_at TEXT NOT NULL DEFAULT (datetime('now')),
+         PRIMARY KEY (comment_id, user_id, emoji)
+       )`,
+    )
+    .run();
+  await db
+    .prepare("CREATE INDEX IF NOT EXISTS idx_comment_reactions_comment ON comment_reactions (comment_id)")
+    .run();
   communityTablesReady.add(db);
 }
 
-export async function listGameComments(db: D1Database, gamePk: number, limit = 50): Promise<GameComment[]> {
+export async function listGameComments(
+  db: D1Database,
+  gamePk: number,
+  limit = 50,
+  viewerUserId?: string | null,
+): Promise<GameComment[]> {
   await ensureCommunityTables(db);
   const clamped = Math.max(1, Math.min(100, limit));
   const result = await db
     .prepare(
-      `SELECT id, game_pk, user_id, nickname, team_id, body, created_at
+      `SELECT id, game_pk, nickname, team_id, body, created_at
        FROM game_comments
        WHERE game_pk = ?
        ORDER BY created_at DESC, id DESC
@@ -266,22 +286,68 @@ export async function listGameComments(db: D1Database, gamePk: number, limit = 5
     .all<{
       id: number;
       game_pk: number;
-      user_id?: string | null;
       nickname: string;
       team_id: number | null;
       body: string;
       created_at: string;
     }>();
 
-  return (result.results ?? []).map((row) => ({
-    id: Number(row.id),
-    gamePk: Number(row.game_pk),
-    userId: row.user_id ?? null,
-    nickname: row.nickname,
-    teamId: row.team_id == null ? null : Number(row.team_id),
-    body: row.body,
-    createdAt: row.created_at,
-  }));
+  const rows = result.results ?? [];
+  if (rows.length === 0) return [];
+
+  const ids = rows.map((r) => Number(r.id));
+  const placeholders = ids.map(() => "?").join(", ");
+  const reactionsMap = new Map<number, Record<string, number>>();
+  const viewerMap = new Map<number, string[]>();
+
+  const countsRes = await db
+    .prepare(
+      `SELECT comment_id, emoji, COUNT(*) AS cnt
+       FROM comment_reactions
+       WHERE comment_id IN (${placeholders})
+       GROUP BY comment_id, emoji`,
+    )
+    .bind(...ids)
+    .all<{ comment_id: number; emoji: string; cnt: number }>();
+
+  for (const r of countsRes.results ?? []) {
+    const cid = Number(r.comment_id);
+    const map = reactionsMap.get(cid) ?? {};
+    map[r.emoji] = Number(r.cnt);
+    reactionsMap.set(cid, map);
+  }
+
+  if (viewerUserId) {
+    const viewerRes = await db
+      .prepare(
+        `SELECT comment_id, emoji
+         FROM comment_reactions
+         WHERE user_id = ? AND comment_id IN (${placeholders})`,
+      )
+      .bind(viewerUserId, ...ids)
+      .all<{ comment_id: number; emoji: string }>();
+
+    for (const r of viewerRes.results ?? []) {
+      const cid = Number(r.comment_id);
+      const list = viewerMap.get(cid) ?? [];
+      list.push(r.emoji);
+      viewerMap.set(cid, list);
+    }
+  }
+
+  return rows.map((row) => {
+    const cid = Number(row.id);
+    return {
+      id: cid,
+      gamePk: Number(row.game_pk),
+      nickname: row.nickname,
+      teamId: row.team_id == null ? null : Number(row.team_id),
+      body: row.body,
+      createdAt: row.created_at,
+      reactions: reactionsMap.get(cid) ?? {},
+      viewerReactions: viewerMap.get(cid) ?? [],
+    };
+  });
 }
 
 export async function insertGameComment(
@@ -307,7 +373,7 @@ export async function insertGameComment(
 
   const inserted = await db
     .prepare(
-      `SELECT id, game_pk, user_id, nickname, team_id, body, created_at
+      `SELECT id, game_pk, nickname, team_id, body, created_at
        FROM game_comments
        WHERE game_pk = ? AND nickname = ? AND created_at = ?
        ORDER BY id DESC
@@ -317,7 +383,6 @@ export async function insertGameComment(
     .first<{
       id: number;
       game_pk: number;
-      user_id?: string | null;
       nickname: string;
       team_id: number | null;
       body: string;
@@ -327,12 +392,109 @@ export async function insertGameComment(
   return {
     id: Number(inserted?.id ?? 0),
     gamePk: input.gamePk,
-    userId: input.userId ?? null,
     nickname: input.nickname,
     teamId: input.teamId,
     body: input.body,
     createdAt,
+    reactions: {},
+    viewerReactions: [],
   };
+}
+
+export async function getLatestCommentTimeForUser(db: D1Database, userId: string): Promise<string | null> {
+  await ensureCommunityTables(db);
+  const row = await db
+    .prepare("SELECT created_at FROM game_comments WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 1")
+    .bind(userId)
+    .first<{ created_at: string }>();
+  return row?.created_at ?? null;
+}
+
+export async function listRecentCommentBodiesForUser(
+  db: D1Database,
+  userId: string,
+  sinceIso: string,
+): Promise<string[]> {
+  await ensureCommunityTables(db);
+  const res = await db
+    .prepare("SELECT body FROM game_comments WHERE user_id = ? AND created_at >= ? ORDER BY created_at DESC LIMIT 20")
+    .bind(userId, sinceIso)
+    .all<{ body: string }>();
+  return (res.results ?? []).map((r) => r.body);
+}
+
+export async function listRecentCommentBodiesForGame(
+  db: D1Database,
+  gamePk: number,
+  sinceIso: string,
+): Promise<string[]> {
+  await ensureCommunityTables(db);
+  const res = await db
+    .prepare("SELECT body FROM game_comments WHERE game_pk = ? AND created_at >= ? ORDER BY created_at DESC LIMIT 30")
+    .bind(gamePk, sinceIso)
+    .all<{ body: string }>();
+  return (res.results ?? []).map((r) => r.body);
+}
+
+export async function commentExistsOnGame(db: D1Database, gamePk: number, commentId: number): Promise<boolean> {
+  await ensureCommunityTables(db);
+  const row = await db
+    .prepare("SELECT id FROM game_comments WHERE id = ? AND game_pk = ?")
+    .bind(commentId, gamePk)
+    .first<{ id: number }>();
+  return Boolean(row);
+}
+
+export async function getCommentReactions(
+  db: D1Database,
+  commentId: number,
+  viewerUserId?: string | null,
+): Promise<{ reactions: Record<string, number>; viewerReactions: string[] }> {
+  await ensureCommunityTables(db);
+  const countsRes = await db
+    .prepare("SELECT emoji, COUNT(*) AS cnt FROM comment_reactions WHERE comment_id = ? GROUP BY emoji")
+    .bind(commentId)
+    .all<{ emoji: string; cnt: number }>();
+  const reactions: Record<string, number> = {};
+  for (const r of countsRes.results ?? []) {
+    reactions[r.emoji] = Number(r.cnt);
+  }
+  let viewerReactions: string[] = [];
+  if (viewerUserId) {
+    const viewerRes = await db
+      .prepare("SELECT emoji FROM comment_reactions WHERE comment_id = ? AND user_id = ?")
+      .bind(commentId, viewerUserId)
+      .all<{ emoji: string }>();
+    viewerReactions = (viewerRes.results ?? []).map((r) => r.emoji);
+  }
+  return { reactions, viewerReactions };
+}
+
+export async function toggleCommentReaction(
+  db: D1Database,
+  commentId: number,
+  userId: string,
+  emoji: string,
+): Promise<{ reactions: Record<string, number>; viewerReactions: string[] }> {
+  await ensureCommunityTables(db);
+  const existing = await db
+    .prepare("SELECT 1 AS present FROM comment_reactions WHERE comment_id = ? AND user_id = ? AND emoji = ?")
+    .bind(commentId, userId, emoji)
+    .first<{ present: number }>();
+
+  if (existing) {
+    await db
+      .prepare("DELETE FROM comment_reactions WHERE comment_id = ? AND user_id = ? AND emoji = ?")
+      .bind(commentId, userId, emoji)
+      .run();
+  } else {
+    await db
+      .prepare("INSERT INTO comment_reactions (comment_id, user_id, emoji, created_at) VALUES (?, ?, ?, ?)")
+      .bind(commentId, userId, emoji, nowIso())
+      .run();
+  }
+
+  return getCommentReactions(db, commentId, userId);
 }
 
 function mapPickRow(row: {
@@ -371,6 +533,13 @@ export async function upsertPickemPick(
   },
 ): Promise<PickemPick> {
   await ensureCommunityTables(db);
+  const existing = await db
+    .prepare("SELECT result FROM pickem_picks WHERE device_id = ? AND game_pk = ?")
+    .bind(input.deviceId, input.gamePk)
+    .first<{ result: string | null }>();
+  if (existing && existing.result !== null) {
+    throw new HttpError(409, "Graded picks cannot be modified", { code: "PICK_ALREADY_GRADED" });
+  }
   const ts = nowIso();
   await db
     .prepare(

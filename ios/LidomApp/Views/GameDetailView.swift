@@ -66,6 +66,9 @@ struct GameDetailView: View {
                 await liveActivities.updateLocally(detail: detail)
             }
         }
+        .onChange(of: auth.currentUser?.id) { _, _ in
+            Task { await model.loadComments(preferences: preferences) }
+        }
         .onDisappear {
             AdManager.shared.suppressRootBanner = false
         }
@@ -594,10 +597,53 @@ struct GameDetailView: View {
                 Text(comment.body)
                     .font(.subheadline)
                     .foregroundStyle(LidomTheme.text.opacity(0.92))
+                reactionBar(for: comment)
             }
         }
         .padding(12)
         .lidomCard(radius: 16)
+    }
+
+    private static let reactionEmojis = ["🔥", "⚾", "👏", "😂"]
+
+    private func reactionBar(for comment: GameComment) -> some View {
+        HStack(spacing: 6) {
+            ForEach(Self.reactionEmojis, id: \.self) { emoji in
+                let count = comment.reactions[emoji] ?? 0
+                let active = comment.viewerReactions.contains(emoji)
+                Button {
+                    if auth.isSignedIn {
+                        Task {
+                            await model.toggleReaction(commentId: comment.id, emoji: emoji, preferences: preferences)
+                        }
+                    } else {
+                        auth.showAuthSheet = true
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(emoji)
+                            .font(.caption)
+                        if count > 0 {
+                            Text("\(count)")
+                                .font(.caption2.weight(.bold).monospacedDigit())
+                        }
+                    }
+                    .foregroundStyle(active ? Color(hex: "#F5B700") : LidomTheme.muted)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        active ? Color(hex: "#F5B700").opacity(0.16) : LidomTheme.cardAlt,
+                        in: Capsule()
+                    )
+                    .overlay(
+                        Capsule()
+                            .stroke(active ? Color(hex: "#F5B700") : LidomTheme.hairline, lineWidth: 1)
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.top, 4)
     }
 
     private func relativeCommentTime(_ iso: String) -> String {

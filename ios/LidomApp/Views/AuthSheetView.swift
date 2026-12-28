@@ -13,6 +13,8 @@ struct AuthSheetView: View {
     @State private var availability: UsernameAvailabilityResponse?
     @State private var checkingAvailability = false
     @State private var checkTask: Task<Void, Never>?
+    @State private var humanCheck: HumanCheckChallenge?
+    @State private var humanCheckAnswer: String = ""
 
     private enum AuthMode: String, CaseIterable {
         case signUp
@@ -51,6 +53,11 @@ struct AuthSheetView: View {
             .onAppear {
                 auth.errorMessage = nil
             }
+            .task {
+                if humanCheck == nil {
+                    humanCheck = await auth.fetchHumanCheck(preferences: preferences)
+                }
+            }
         }
     }
 
@@ -61,7 +68,7 @@ struct AuthSheetView: View {
                 .foregroundStyle(LidomTheme.muted)
 
             SignInWithAppleButton(.continue) { request in
-                request.requestedScopes = [.email]
+                auth.prepareAppleSignInRequest(request)
             } onCompletion: { result in
                 Task {
                     let ok = await auth.handleAppleAuthorization(result, preferences: preferences)
@@ -127,16 +134,27 @@ struct AuthSheetView: View {
                     .foregroundStyle(LidomTheme.text)
             }
 
+            if mode == .signUp {
+                humanCheckBlock
+            }
+
             Button {
                 Task {
                     let ok: Bool
                     if mode == .signUp {
+                        guard let hc = humanCheck else { return }
                         ok = await auth.register(
                             email: email,
                             password: password,
                             username: cleanedUsername,
+                            humanCheckToken: hc.token,
+                            humanCheckAnswer: humanCheckAnswer,
                             preferences: preferences
                         )
+                        if !ok {
+                            humanCheckAnswer = ""
+                            humanCheck = await auth.fetchHumanCheck(preferences: preferences)
+                        }
                     } else {
                         ok = await auth.login(email: email, password: password, preferences: preferences)
                     }
@@ -202,6 +220,46 @@ struct AuthSheetView: View {
         .lidomCard()
     }
 
+    private var humanCheckBlock: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("⚾ \(L10n.humanCheckLabel)")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(LidomTheme.muted)
+                Spacer()
+                Button {
+                    Task {
+                        humanCheckAnswer = ""
+                        humanCheck = await auth.fetchHumanCheck(preferences: preferences)
+                    }
+                } label: {
+                    Text("↻ \(L10n.humanCheckRefresh)")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(LidomTheme.accent)
+                }
+                .buttonStyle(.plain)
+            }
+
+            if let hc = humanCheck {
+                Text(L10n.language == .es ? hc.promptEs : hc.promptEn)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(LidomTheme.text)
+            } else {
+                ProgressView()
+                    .tint(LidomTheme.muted)
+            }
+
+            TextField(L10n.humanCheckPlaceholder, text: $humanCheckAnswer)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .padding(12)
+                .background(LidomTheme.cardAlt, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .foregroundStyle(LidomTheme.text)
+        }
+        .padding(12)
+        .background(LidomTheme.cardAlt.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
     private var usernameFieldBlock: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(L10n.usernameLabel)
@@ -257,6 +315,7 @@ struct AuthSheetView: View {
         if mode == .signUp {
             if cleanedUsername.count < 3 { return true }
             if availability?.available == false { return true }
+            if humanCheck == nil || humanCheckAnswer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
         }
         return false
     }

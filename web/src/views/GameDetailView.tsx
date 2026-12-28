@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { fetchComments, hasStarted, isFinalGame, isLiveGame, postComment, visibleScore } from "../api";
+import {fetchComments, hasStarted, isFinalGame, isLiveGame, postComment, visibleScore, toggleCommentReaction } from "../api";
+import { TurnstileWidget } from "../components/TurnstileWidget";
 import { BaseDiamond } from "../components/BaseDiamond";
 import { Crest } from "../components/Crest";
 import { StatusPill } from "../components/GameCard";
@@ -7,7 +8,7 @@ import { localTime, mediumDate } from "../dates";
 import type { L10n } from "../l10n";
 import { readFavoriteTeamId } from "../prefs";
 import { identityFor, teamColor } from "../teams";
-import type { AuthUser, BoxscoreTeam, GameComment, GameDetail, PlayByPlayItem, ScoreGame } from "../types";
+import type {AuthUser, BoxscoreTeam, GameComment, GameDetail, PlayByPlayItem, ScoreGame, ReactionEmoji } from "../types";
 
 
 interface GameDetailViewProps {
@@ -422,6 +423,8 @@ function sortKey(key: string): number {
   return Number(inning) * 2 + (half === "B" ? 1 : 0);
 }
 
+const REACTION_EMOJIS: readonly ReactionEmoji[] = ["🔥", "⚾", "👏", "😂"] as const;
+
 function CommentsTab({
   gamePk,
   l10n,
@@ -438,6 +441,8 @@ function CommentsTab({
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [body, setBody] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [tsReset, setTsReset] = useState(0);
 
   async function refresh() {
     setLoading(true);
@@ -454,7 +459,7 @@ function CommentsTab({
 
   useEffect(() => {
     void refresh();
-  }, [gamePk]);
+  }, [gamePk, authUser?.id]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -470,6 +475,7 @@ function CommentsTab({
       const created = await postComment(gamePk, {
         teamId: readFavoriteTeamId(),
         body: trimmed,
+        turnstileToken: turnstileToken ?? undefined,
       });
       setComments((prev) => [created, ...prev]);
       setBody("");
@@ -477,6 +483,40 @@ function CommentsTab({
       setError(err instanceof Error ? err.message : "Error");
     } finally {
       setPosting(false);
+      setTsReset((n) => n + 1);
+    }
+  }
+
+  async function handleReaction(comment: GameComment, emoji: ReactionEmoji) {
+    if (!authUser) {
+      onOpenAuth();
+      return;
+    }
+    const prevComments = comments;
+    const currentViewer = comment.viewerReactions ?? [];
+    const active = currentViewer.includes(emoji);
+    const nextViewer = active ? currentViewer.filter((e) => e !== emoji) : [...currentViewer, emoji];
+    const nextReactions = { ...(comment.reactions ?? {}) };
+    const nextCount = (nextReactions[emoji] ?? 0) + (active ? -1 : 1);
+    if (nextCount > 0) nextReactions[emoji] = nextCount;
+    else delete nextReactions[emoji];
+
+    setComments((list) =>
+      list.map((c) => (c.id === comment.id ? { ...c, reactions: nextReactions, viewerReactions: nextViewer } : c)),
+    );
+
+    try {
+      const synced = await toggleCommentReaction(gamePk, comment.id, emoji);
+      setComments((list) =>
+        list.map((c) =>
+          c.id === comment.id
+            ? { ...c, reactions: synced.reactions, viewerReactions: synced.viewerReactions }
+            : c,
+        ),
+      );
+    } catch (err) {
+      setComments(prevComments);
+      setError(err instanceof Error ? err.message : "Error");
     }
   }
 
@@ -509,6 +549,7 @@ function CommentsTab({
                 {l10n.sendComment}
               </button>
             </div>
+            <TurnstileWidget action="comment" resetKey={tsReset} onToken={setTurnstileToken} />
           </>
         ) : (
           <button type="button" className="primary-btn" onClick={onOpenAuth}>
@@ -526,6 +567,8 @@ function CommentsTab({
       ) : (
         comments.map((comment) => {
           const flair = comment.teamId ? identityFor(comment.teamId) : undefined;
+          const reactions = comment.reactions ?? {};
+          const viewerReactions = comment.viewerReactions ?? [];
           return (
             <div key={comment.id} className="comment-row">
               {flair ? (
@@ -551,6 +594,24 @@ function CommentsTab({
                   </span>
                 </div>
                 <p style={{ margin: "4px 0 0", fontSize: 14 }}>{comment.body}</p>
+                <div className="reaction-bar">
+                  {REACTION_EMOJIS.map((emoji) => {
+                    const count = reactions[emoji] ?? 0;
+                    const active = viewerReactions.includes(emoji);
+                    return (
+                      <button
+                        key={emoji}
+                        type="button"
+                        className={`reaction-pill${active ? " active" : ""}`}
+                        onClick={() => void handleReaction(comment, emoji)}
+                        aria-pressed={active}
+                      >
+                        <span>{emoji}</span>
+                        {count > 0 ? <span className="reaction-count">{count}</span> : null}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           );

@@ -1,3 +1,4 @@
+import { pruneExpiredSessions } from "./auth";
 import { createApnsClient, deviceWantsEvent, formatAlertPayload, formatLiveActivityPayload, type ApnsClient } from "./apns";
 import { pruneExpiredCache } from "./cache";
 import {
@@ -30,6 +31,11 @@ async function pruneMaintenance(env: AppEnv): Promise<void> {
     await pruneExpiredRateLimits(env.DB);
   } catch (error) {
     console.error(JSON.stringify({ message: "rate limit prune failed", error: String(error) }));
+  }
+  try {
+    await pruneExpiredSessions(env.DB);
+  } catch (error) {
+    console.error(JSON.stringify({ message: "session prune failed", error: String(error) }));
   }
 }
 

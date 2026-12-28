@@ -113,18 +113,39 @@ final class APIClient {
 
     func comments(gamePk: Int, limit: Int = 50) async throws -> GameCommentsResponse {
         if useMockData { return GameCommentsResponse(gamePk: gamePk, comments: []) }
-        return try await get("/api/games/\(gamePk)/comments", query: ["limit": String(limit)])
+        return try await get("/api/games/\(gamePk)/comments", query: ["limit": String(limit)], includeAuth: true)
+    }
+
+    func toggleCommentReaction(gamePk: Int, commentId: Int, emoji: String) async throws -> ToggleReactionResponse {
+        return try await postReturning(
+            "/api/games/\(gamePk)/comments/\(commentId)/reactions",
+            body: ["emoji": emoji],
+            includeAuth: true
+        )
+    }
+
+    func fetchHumanCheck() async throws -> HumanCheckChallenge {
+        return try await get("/api/auth/human-check")
     }
 
     func checkUsernameAvailable(_ username: String) async throws -> UsernameAvailabilityResponse {
         return try await get("/api/auth/username-available", query: ["username": username], includeAuth: true)
     }
 
-    func register(email: String, password: String, username: String, favoriteTeamId: Int?) async throws -> AuthSessionResponse {
+    func register(
+        email: String,
+        password: String,
+        username: String,
+        favoriteTeamId: Int?,
+        humanCheckToken: String,
+        humanCheckAnswer: String
+    ) async throws -> AuthSessionResponse {
         var payload: [String: Any] = [
             "email": email,
             "password": password,
             "username": username,
+            "humanCheckToken": humanCheckToken,
+            "humanCheckAnswer": humanCheckAnswer,
         ]
         if let favoriteTeamId { payload["favoriteTeamId"] = favoriteTeamId }
         return try await postReturning("/api/auth/register", body: payload, includeAuth: false)
@@ -137,8 +158,14 @@ final class APIClient {
         ], includeAuth: false)
     }
 
-    func signInWithApple(identityToken: String, username: String? = nil, favoriteTeamId: Int? = nil) async throws -> AuthSessionResponse {
+    func signInWithApple(
+        identityToken: String,
+        nonce: String? = nil,
+        username: String? = nil,
+        favoriteTeamId: Int? = nil
+    ) async throws -> AuthSessionResponse {
         var payload: [String: Any] = ["identityToken": identityToken]
+        if let nonce, !nonce.isEmpty { payload["nonce"] = nonce }
         if let username, !username.isEmpty { payload["username"] = username }
         if let favoriteTeamId { payload["favoriteTeamId"] = favoriteTeamId }
         return try await postReturning("/api/auth/apple", body: payload, includeAuth: false)

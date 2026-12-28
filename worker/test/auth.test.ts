@@ -3,7 +3,7 @@ import { APPLE_BUNDLE_ID, APPLE_ISSUER, type AppleJwk } from "../src/auth";
 import worker from "../src/index";
 import { AUTH_RATE_LIMIT } from "../src/rateLimit";
 import { handleApi } from "../src/routes";
-import { testEnv } from "./helpers";
+import { solveTestHumanCheck, testEnv } from "./helpers";
 
 const ctx = {} as ExecutionContext;
 
@@ -82,6 +82,7 @@ describe("user accounts and auth", () => {
           password: "SuperSecret99",
           username: "JoshRD",
           favoriteTeamId: 672,
+          ...(await solveTestHumanCheck(env)),
         }),
       }),
       env,
@@ -103,7 +104,7 @@ describe("user accounts and auth", () => {
       new Request("https://lidom.test/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.51" },
-        body: JSON.stringify({ email: "other@example.com", password: "SuperSecret99", username: "joshrd" }),
+        body: JSON.stringify({ email: "other@example.com", password: "SuperSecret99", username: "joshrd", ...(await solveTestHumanCheck(env)) }),
       }),
       env,
     );
@@ -114,7 +115,7 @@ describe("user accounts and auth", () => {
       new Request("https://lidom.test/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.52" },
-        body: JSON.stringify({ email: "joshua@example.com", password: "SuperSecret99", username: "OtherFan" }),
+        body: JSON.stringify({ email: "joshua@example.com", password: "SuperSecret99", username: "OtherFan", ...(await solveTestHumanCheck(env)) }),
       }),
       env,
     );
@@ -193,11 +194,33 @@ describe("user accounts and auth", () => {
           password: "Password123!",
           username: "Aguilucho01",
           favoriteTeamId: 667,
+          ...(await solveTestHumanCheck(env)),
         }),
       }),
       env,
     );
     const { sessionToken } = (await reg.json()) as { sessionToken: string };
+
+    const schedule = {
+      dates: [
+        {
+          date: "2026-12-27",
+          games: [
+            {
+              gamePk: 900555,
+              gameType: "R",
+              gameDate: "2026-12-27T23:00:00Z",
+              officialDate: "2026-12-27",
+              status: { abstractGameState: "Preview", detailedState: "Scheduled" },
+              teams: {
+                away: { team: { id: 667, name: "Aguilas" } },
+                home: { team: { id: 672, name: "Licey" } },
+              },
+            },
+          ],
+        },
+      ],
+    };
 
     // Post comment (uses verified @username, ignores any spoofed nickname)
     const commentRes = await handleApi(
@@ -207,6 +230,7 @@ describe("user accounts and auth", () => {
         body: JSON.stringify({ nickname: "FakeAdmin", body: "Vamos Aguilas!" }),
       }),
       env,
+      { mlb: async () => schedule },
     );
     expect(commentRes.status).toBe(201);
     const cData = (await commentRes.json()) as { comment: { nickname: string; teamId: number } };
@@ -214,7 +238,7 @@ describe("user accounts and auth", () => {
     expect(cData.comment.teamId).toBe(667);
 
     // Submit Pick'Em
-    const schedule = {
+    const _unusedSchedule = {
       dates: [
         {
           date: "2026-12-27",

@@ -75,7 +75,7 @@ struct ScoresView: View {
                                             await pickem.pick(
                                                 game: game,
                                                 teamId: teamId,
-                                                date: model.selectedDate,
+                                                date: DateFormatting.isoDay.string(from: model.selectedDate),
                                                 preferences: preferences
                                             )
                                         }
@@ -105,14 +105,14 @@ struct ScoresView: View {
             }
             .refreshable {
                 await model.load(preferences: preferences)
-                await pickem.load(date: model.selectedDate, preferences: preferences)
+                await pickem.load(date: DateFormatting.isoDay.string(from: model.selectedDate), preferences: preferences)
                 for game in model.games where liveActivities.isPinned(gamePk: game.gamePk) {
                     await liveActivities.updateLocally(game: game)
                 }
             }
             .task {
                 await model.load(preferences: preferences)
-                await pickem.load(date: model.selectedDate, preferences: preferences)
+                await pickem.load(date: DateFormatting.isoDay.string(from: model.selectedDate), preferences: preferences)
                 for game in model.games where liveActivities.isPinned(gamePk: game.gamePk) {
                     await liveActivities.updateLocally(game: game)
                 }
@@ -120,13 +120,13 @@ struct ScoresView: View {
             .onChange(of: model.selectedDate) { _, newDate in
                 Task {
                     await model.load(preferences: preferences)
-                    await pickem.load(date: newDate, preferences: preferences)
+                    await pickem.load(date: DateFormatting.isoDay.string(from: newDate), preferences: preferences)
                 }
             }
             .sheet(isPresented: $showPickemSheet) {
                 PickemSheetView(
                     pickem: pickem,
-                    date: model.selectedDate,
+                    date: DateFormatting.isoDay.string(from: model.selectedDate),
                     games: model.games
                 )
                 .environmentObject(preferences)

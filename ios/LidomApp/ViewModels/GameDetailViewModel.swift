@@ -11,9 +11,9 @@ final class GameDetailViewModel: ObservableObject {
         var title: String {
             switch self {
             case .boxScore: return L10n.boxScore
-            case .plays: return L10n.plays
+            case .plays: return L10n.playByPlay
             case .comments: return L10n.commentsTab
-            case .matchup: return L10n.matchup
+            case .matchup: return L10n.info
             }
         }
     }
@@ -42,7 +42,7 @@ final class GameDetailViewModel: ObservableObject {
         isLoading = true
         errorMessage = nil
         do {
-            detail = try await api.gameDetail(gamePk: gamePk)
+            detail = try await api.game(gamePk: gamePk)
         } catch {
             errorMessage = error.localizedDescription
             if detail == nil { detail = MockData.gameDetail }

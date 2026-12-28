@@ -201,7 +201,7 @@ final class LiveActivityManager: ObservableObject {
     // MARK: - Helpers
 
     private var currentLanguageCode: String {
-        preferences?.language.rawValue ?? AppLanguage.current.rawValue
+        preferences?.language.rawValue ?? L10n.language.rawValue
     }
 
     private func observePushToken(_ activity: Activity<LidomGameAttributes>) {

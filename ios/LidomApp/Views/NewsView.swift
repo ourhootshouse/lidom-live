@@ -6,7 +6,7 @@ private struct SafariArticleURL: Identifiable {
     let url: URL
 }
 
-private struct SafariSheetView: UIViewControllerRepresentable {
+private struct NewsSafariSheetView: UIViewControllerRepresentable {
     let url: URL
 
     func makeUIViewController(context: Context) -> SFSafariViewController {
@@ -116,7 +116,7 @@ struct NewsView: View {
                 Task { await model.load(preferences: preferences, reset: true) }
             }
             .sheet(item: $selectedArticle) { item in
-                SafariSheetView(url: item.url)
+                NewsSafariSheetView(url: item.url)
                     .ignoresSafeArea()
             }
         }

@@ -10,6 +10,9 @@ const RSS_TTL_SECONDS = 900; // 15 minutes
 const TX_TTL_SECONDS = 1800; // 30 minutes
 const FETCH_TIMEOUT_MS = 8000;
 const MAX_SNIPPET_CHARS = 200;
+const MAX_FEED_BYTES = 2_000_000;
+const MAX_FEED_CHARS = 2_000_000;
+const MAX_FEED_ITEMS = 200;
 
 const DIARIO_LIBRE_RSS = "https://www.diariolibre.com/rss/deportes.xml";
 const DIARIO_LIBRE_UA = "PelotaInvernal/1.0 (+https://ourhootshouse.github.io/lidom-live/)";
@@ -83,16 +86,80 @@ export function decodeHtmlEntities(input: string): string {
   });
 }
 
+function asciiLower(input: string): string {
+  // Length-preserving lowercase so indices found in the lowered copy map back to the original.
+  return input.replace(/[A-Z]+/g, (m) => m.toLowerCase());
+}
+
+function isTagNameBoundary(ch: string | undefined): boolean {
+  return ch === undefined || /[\s/>]/.test(ch);
+}
+
+// Linear replacement for /<!\[CDATA\[([\s\S]*?)\]\]>/gi -> "$1": removes paired CDATA markers.
+function unwrapCdataSections(input: string): string {
+  const lower = asciiLower(input);
+  let out = "";
+  let pos = 0;
+  while (true) {
+    const start = lower.indexOf("<![cdata[", pos);
+    if (start < 0) break;
+    const end = lower.indexOf("]]>", start + 9);
+    if (end < 0) break;
+    out += input.slice(pos, start) + input.slice(start + 9, end);
+    pos = end + 3;
+  }
+  return out + input.slice(pos);
+}
+
+// Linear replacement for removing <script>...<\/script> / <style>...</style> blocks (case-insensitive).
+function removeElementBlocks(input: string, tag: string): string {
+  const lower = asciiLower(input);
+  const open = "<" + tag;
+  const close = "</" + tag;
+  let out = "";
+  let pos = 0;
+  while (true) {
+    let start = lower.indexOf(open, pos);
+    while (start >= 0 && !isTagNameBoundary(lower[start + open.length])) {
+      start = lower.indexOf(open, start + open.length);
+    }
+    if (start < 0) break;
+    const openEnd = lower.indexOf(">", start + open.length);
+    if (openEnd < 0) break;
+    let closeStart = lower.indexOf(close, openEnd + 1);
+    while (closeStart >= 0 && !isTagNameBoundary(lower[closeStart + close.length])) {
+      closeStart = lower.indexOf(close, closeStart + close.length);
+    }
+    if (closeStart < 0) break;
+    const closeEnd = lower.indexOf(">", closeStart + close.length);
+    if (closeEnd < 0) break;
+    out += input.slice(pos, start) + " ";
+    pos = closeEnd + 1;
+  }
+  return out + input.slice(pos);
+}
+
+// Linear replacement for /<[^>]*>/g -> " ".
+function stripTagsLinear(input: string): string {
+  let out = "";
+  let pos = 0;
+  while (true) {
+    const lt = input.indexOf("<", pos);
+    if (lt < 0) break;
+    const gt = input.indexOf(">", lt + 1);
+    if (gt < 0) break;
+    out += input.slice(pos, lt) + " ";
+    pos = gt + 1;
+  }
+  return out + input.slice(pos);
+}
+
 export function stripHtml(input: string): string {
-  let text = input
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi, "$1")
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]*>/g, " ");
+  let text = stripTagsLinear(removeElementBlocks(removeElementBlocks(unwrapCdataSections(input), "script"), "style"));
   // Decode entities once (and a second pass in case RSS double-encoded HTML tags)
   text = decodeHtmlEntities(text);
   if (/<[a-z/!]/i.test(text)) {
-    text = text.replace(/<[^>]*>/g, " ");
+    text = stripTagsLinear(text);
     text = decodeHtmlEntities(text);
   }
   return text.replace(/\s+/g, " ").trim();
@@ -153,20 +220,91 @@ export function sanitizeImageUrl(rawUrl: string | null | undefined): string | nu
   }
 }
 
+function findOpenTag(lower: string, tag: string, from: number): { start: number; openEnd: number } | null {
+  const open = "<" + tag;
+  let start = lower.indexOf(open, from);
+  while (start >= 0) {
+    const next = lower[start + open.length];
+    if (next === ">") return { start, openEnd: start + open.length };
+    if (next !== undefined && /\s/.test(next)) {
+      const openEnd = lower.indexOf(">", start + open.length);
+      return openEnd < 0 ? null : { start, openEnd };
+    }
+    start = lower.indexOf(open, start + open.length);
+  }
+  return null;
+}
+
+function findCloseTag(lower: string, tag: string, from: number): { start: number; end: number } | null {
+  const close = "</" + tag;
+  let start = lower.indexOf(close, from);
+  while (start >= 0) {
+    const next = lower[start + close.length];
+    if (next === ">") return { start, end: start + close.length + 1 };
+    if (next !== undefined && /\s/.test(next)) {
+      const gt = lower.indexOf(">", start + close.length);
+      return gt < 0 ? null : { start, end: gt + 1 };
+    }
+    start = lower.indexOf(close, start + close.length);
+  }
+  return null;
+}
+
 function extractTag(block: string, tagName: string): string | null {
-  const re = new RegExp(`<${tagName}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tagName}>`, "i");
-  const m = block.match(re);
-  return m ? m[1] : null;
+  const lower = asciiLower(block);
+  const tag = asciiLower(tagName);
+  const openTag = findOpenTag(lower, tag, 0);
+  if (!openTag) return null;
+  const closeTag = findCloseTag(lower, tag, openTag.openEnd + 1);
+  if (!closeTag) return null;
+  return block.slice(openTag.openEnd + 1, closeTag.start);
 }
 
 function extractAllTags(block: string, tagName: string): string[] {
-  const re = new RegExp(`<${tagName}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tagName}>`, "gi");
+  const lower = asciiLower(block);
+  const tag = asciiLower(tagName);
   const out: string[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(block)) !== null) {
-    out.push(stripHtml(m[1]));
+  let pos = 0;
+  while (true) {
+    const openTag = findOpenTag(lower, tag, pos);
+    if (!openTag) break;
+    const closeTag = findCloseTag(lower, tag, openTag.openEnd + 1);
+    if (!closeTag) break;
+    out.push(stripHtml(block.slice(openTag.openEnd + 1, closeTag.start)));
+    pos = closeTag.end;
   }
   return out;
+}
+
+function readAttribute(attrs: string, name: string): string | null {
+  // attrs is the inside of a tag. Find name="..." or name='...' on an attribute boundary.
+  const lower = asciiLower(attrs);
+  let from = 0;
+  while (true) {
+    const idx = lower.indexOf(name, from);
+    if (idx < 0) return null;
+    const before = idx === 0 ? " " : lower[idx - 1];
+    let j = idx + name.length;
+    while (j < lower.length && /\s/.test(lower[j])) j += 1;
+    if (/\s/.test(before) && lower[j] === "=") {
+      j += 1;
+      while (j < lower.length && /\s/.test(lower[j])) j += 1;
+      const quote = attrs[j];
+      if (quote === '"' || quote === "'") {
+        const end = attrs.indexOf(quote, j + 1);
+        if (end < 0) return null;
+        return attrs.slice(j + 1, end);
+      }
+    }
+    from = idx + name.length;
+  }
+}
+
+function findTagAttributes(block: string, tagName: string): string | null {
+  const lower = asciiLower(block);
+  const found = findOpenTag(lower, asciiLower(tagName), 0);
+  if (!found) return null;
+  return block.slice(found.start + tagName.length + 1, found.openEnd);
 }
 
 function extractMediaImage(block: string): string | null {
@@ -175,15 +313,11 @@ function extractMediaImage(block: string): string | null {
     const clean = sanitizeImageUrl(stripHtml(newsImg));
     if (clean) return clean;
   }
-  const attrPatterns = [
-    /<media:content\b[^>]*\burl=["']([^"']+)["'][^>]*>/i,
-    /<media:thumbnail\b[^>]*\burl=["']([^"']+)["'][^>]*>/i,
-    /<enclosure\b[^>]*\burl=["']([^"']+)["'][^>]*>/i,
-  ];
-  for (const re of attrPatterns) {
-    const m = block.match(re);
-    if (m?.[1]) {
-      const clean = sanitizeImageUrl(m[1]);
+  for (const tag of ["media:content", "media:thumbnail", "enclosure"]) {
+    const attrs = findTagAttributes(block, tag);
+    const url = attrs == null ? null : readAttribute(attrs, "url");
+    if (url) {
+      const clean = sanitizeImageUrl(url);
       if (clean) return clean;
     }
   }
@@ -209,10 +343,16 @@ export interface ParsedRssItem {
 
 export function parseRssXml(xml: string, fallbackSource: string, unwrapBing = false): ParsedRssItem[] {
   const items: ParsedRssItem[] = [];
-  const itemRe = /<item\b[^>]*>([\s\S]*?)<\/item>/gi;
-  let match: RegExpExecArray | null;
-  while ((match = itemRe.exec(xml)) !== null) {
-    const block = match[1];
+  if (xml.length > MAX_FEED_CHARS) xml = xml.slice(0, MAX_FEED_CHARS);
+  const lowerXml = asciiLower(xml);
+  let pos = 0;
+  while (items.length < MAX_FEED_ITEMS) {
+    const openTag = findOpenTag(lowerXml, "item", pos);
+    if (!openTag) break;
+    const closeTag = findCloseTag(lowerXml, "item", openTag.openEnd + 1);
+    if (!closeTag) break;
+    pos = closeTag.end;
+    const block = xml.slice(openTag.openEnd + 1, closeTag.start);
     const rawTitle = extractTag(block, "title");
     const title = rawTitle ? stripHtml(rawTitle) : "";
     if (!title) continue;
@@ -424,6 +564,35 @@ export function dedupeNewsItems(items: NewsItem[]): NewsItem[] {
   return result;
 }
 
+async function readLimitedBody(res: Response, maxBytes: number): Promise<string | null> {
+  const declared = res.headers.get("Content-Length");
+  if (declared != null && /^\d+$/.test(declared.trim()) && Number(declared.trim()) > maxBytes) {
+    await res.body?.cancel().catch(() => {});
+    return null;
+  }
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder("utf-8").decode(merged);
+}
+
 async function fetchWithTimeout(
   url: string,
   headers: Record<string, string>,
@@ -437,7 +606,7 @@ async function fetchWithTimeout(
       signal: controller.signal,
     });
     if (!res.ok) return null;
-    return await res.text();
+    return await readLimitedBody(res, MAX_FEED_BYTES);
   } catch {
     return null;
   } finally {

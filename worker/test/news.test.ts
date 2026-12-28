@@ -354,3 +354,36 @@ describe("GET /api/news route", () => {
     expect(resBadCat.status).toBe(400);
   });
 });
+
+describe("RSS parser resilience", () => {
+  it("handles adversarial unclosed-tag input in linear time", () => {
+    const n = 200000;
+    const inputs = [
+      "<script ".repeat(n),
+      "<style ".repeat(n),
+      "<![CDATA[".repeat(n),
+      "<a ".repeat(n),
+    ];
+    const start = performance.now();
+    for (const input of inputs) stripHtml(input);
+    parseRssXml("<item>".repeat(n), "S");
+    parseRssXml("<item>" + "<title ".repeat(n) + "</item>", "S");
+    parseRssXml("<item><title>x</title>" + "<media:content ".repeat(n) + ' url="' + "</item>", "S");
+    const elapsed = performance.now() - start;
+    // The previous regex parser took >20s on a single one of these inputs.
+    expect(elapsed).toBeLessThan(3000);
+  });
+
+  it("keeps index alignment when text contains length-changing lowercase characters", () => {
+    const xml = "<item><TITLE>İstanbul LIDOM İ</TITLE><link>https://example.com/i</link></item>";
+    const items = parseRssXml(xml, "S");
+    expect(items).toHaveLength(1);
+    expect(items[0].title).toBe("İstanbul LIDOM İ");
+    expect(items[0].url).toBe("https://example.com/i");
+  });
+
+  it("caps the number of parsed items", () => {
+    const xml = "<item><title>LIDOM</title></item>".repeat(500);
+    expect(parseRssXml(xml, "S").length).toBeLessThanOrEqual(200);
+  });
+});

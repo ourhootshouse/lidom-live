@@ -34,6 +34,15 @@ final class PreferencesStore: ObservableObject {
     @Published var nickname: String {
         didSet { defaults.set(nickname, forKey: PreferenceKey.nickname) }
     }
+    @Published var audioDefaultSource: AudioSource {
+        didSet { persist() }
+    }
+    @Published var audioVoiceSpeed: VoiceSpeed {
+        didSet { persist() }
+    }
+    @Published var audioDetailLevel: AudioDetailLevel {
+        didSet { persist() }
+    }
     /// Incremented whenever a screen asks to jump to the nickname field in Settings.
     @Published var settingsNicknameRequest: Int = 0
     /// True while Settings should focus the nickname field for the latest request.
@@ -59,6 +68,9 @@ final class PreferencesStore: ObservableObject {
             defaults.set(resolvedLanguage.rawValue, forKey: PreferenceKey.language)
         }
         nickname = defaults.string(forKey: PreferenceKey.nickname) ?? ""
+        audioDefaultSource = AudioSource(rawValue: defaults.string(forKey: PreferenceKey.audioDefaultSource) ?? "") ?? .narration
+        audioVoiceSpeed = VoiceSpeed(rawValue: defaults.string(forKey: PreferenceKey.audioVoiceSpeed) ?? "") ?? .normal
+        audioDetailLevel = AudioDetailLevel(rawValue: defaults.string(forKey: PreferenceKey.audioDetailLevel) ?? "") ?? .keyPlays
         if let existingId = defaults.string(forKey: PreferenceKey.pickemDeviceId), existingId.count >= 8 {
             pickemDeviceId = existingId
         } else {
@@ -115,6 +127,9 @@ final class PreferencesStore: ObservableObject {
         defaults.set(alertFinalScore, forKey: PreferenceKey.alertFinalScore)
         defaults.set(language.rawValue, forKey: PreferenceKey.language)
         defaults.set(nickname, forKey: PreferenceKey.nickname)
+        defaults.set(audioDefaultSource.rawValue, forKey: PreferenceKey.audioDefaultSource)
+        defaults.set(audioVoiceSpeed.rawValue, forKey: PreferenceKey.audioVoiceSpeed)
+        defaults.set(audioDetailLevel.rawValue, forKey: PreferenceKey.audioDetailLevel)
         KeychainStore.writeDeviceToken(deviceToken)
     }
 }

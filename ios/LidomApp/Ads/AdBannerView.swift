@@ -30,11 +30,17 @@ struct AdBannerDock: View {
 /// directly above the tab bar instead of covering it.
 private struct AdBannerAboveTabBar: ViewModifier {
     @ObservedObject private var ads = AdManager.shared
+    @EnvironmentObject private var narration: NarrationManager
 
     func body(content: Content) -> some View {
         content.safeAreaInset(edge: .bottom, spacing: 0) {
-            if !ads.suppressRootBanner {
-                AdBannerDock()
+            VStack(spacing: 0) {
+                if !ads.suppressRootBanner && narration.isRunning {
+                    NarrationMiniPlayerView()
+                }
+                if !ads.suppressRootBanner {
+                    AdBannerDock()
+                }
             }
         }
     }

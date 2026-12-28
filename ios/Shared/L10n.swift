@@ -478,4 +478,35 @@ enum L10n {
     static func mlbDebutLabel(_ year: Int) -> String {
         pick("MLB '\(String(year).suffix(2))", "MLB '\(String(year).suffix(2))")
     }
+
+    // MARK: - Gamecast Audio & Radio
+    static var audioNarration: String { pick("Narración", "Play-by-Play") }
+    static var audioRadio: String { pick("Radio", "Radio") }
+    static var audioPlayLive: String { pick("Narración en vivo", "Live Play-by-Play") }
+    static var audioStop: String { pick("Detener", "Stop") }
+    static var audioListening: String { pick("Escuchando nuevas jugadas en vivo...", "Listening for live plays...") }
+    static var audioNarrationHint: String { pick("Toca para escuchar cada jugada nueva en vivo.", "Tap to hear each new play spoken live.") }
+    static var audioNarrationLiveShort: String { pick("Narración en vivo", "Live audio") }
+    static var audioRadioHubTitle: String { pick("Emisoras oficiales y YouTube", "Official radio & YouTube") }
+    static var audioShowRadio: String { pick("Ver emisoras", "Show stations") }
+    static var audioHideRadio: String { pick("Ocultar", "Hide") }
+    static var audioListenLive: String { pick("Escuchar en vivo", "Listen Live") }
+    static var audioOfficialNote: String { pick("Transmisión oficial de la emisora", "Official station broadcast") }
+    static var awayLabel: String { pick("Visitante", "Away") }
+    static var homeLabel: String { pick("Local", "Home") }
+    static var audioSettingsTitle: String { pick("Audio y Narración", "Audio & Play-by-Play") }
+    static var audioDefaultSourceLabel: String { pick("Fuente predeterminada", "Default audio source") }
+    static var audioVoiceSpeedLabel: String { pick("Velocidad de voz", "Voice speed") }
+    static var audioSpeedSlow: String { pick("Lenta", "Slow") }
+    static var audioSpeedNormal: String { pick("Normal", "Normal") }
+    static var audioSpeedFast: String { pick("Rápida", "Fast") }
+    static var audioDetailLevelLabel: String { pick("Nivel de detalle", "Detail level") }
+    static var audioDetailKeyPlays: String { pick("Jugadas clave", "Key plays") }
+    static var audioDetailEveryPitch: String { pick("Cada lanzamiento", "Every pitch") }
+    static var audioDetailHint: String {
+        pick(
+            "Jugadas clave anuncia hits, carreras, outs, boletos y fin de entrada.",
+            "Key plays announces hits, runs, outs, walks, and end of half-innings."
+        )
+    }
 }

@@ -9,6 +9,9 @@ const KEYS = {
   deviceId: "pelota.deviceId",
   sessionToken: "pelota.sessionToken",
   authUser: "pelota.authUser",
+  audioSource: "pelota.audioSource",
+  audioSpeed: "pelota.audioSpeed",
+  audioDetailLevel: "pelota.audioDetailLevel",
 } as const;
 
 export function readLanguage(): Language {
@@ -105,4 +108,36 @@ export function writeCachedUser(user: unknown | null): void {
     return;
   }
   localStorage.setItem(KEYS.authUser, JSON.stringify(user));
+}
+
+export type AudioSource = "narration" | "radio";
+export type VoiceSpeed = "slow" | "normal" | "fast";
+export type AudioDetailLevel = "keyPlays" | "everyPitch";
+
+export function readAudioSource(): AudioSource {
+  const raw = localStorage.getItem(KEYS.audioSource);
+  return raw === "radio" ? "radio" : "narration";
+}
+
+export function writeAudioSource(source: AudioSource): void {
+  localStorage.setItem(KEYS.audioSource, source);
+}
+
+export function readVoiceSpeed(): VoiceSpeed {
+  const raw = localStorage.getItem(KEYS.audioSpeed);
+  if (raw === "slow" || raw === "fast") return raw;
+  return "normal";
+}
+
+export function writeVoiceSpeed(speed: VoiceSpeed): void {
+  localStorage.setItem(KEYS.audioSpeed, speed);
+}
+
+export function readAudioDetailLevel(): AudioDetailLevel {
+  const raw = localStorage.getItem(KEYS.audioDetailLevel);
+  return raw === "everyPitch" ? "everyPitch" : "keyPlays";
+}
+
+export function writeAudioDetailLevel(level: AudioDetailLevel): void {
+  localStorage.setItem(KEYS.audioDetailLevel, level);
 }

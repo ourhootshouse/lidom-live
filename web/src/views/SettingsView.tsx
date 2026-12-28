@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { checkUsernameAvailable, deleteAccount, logoutAccount, updateMe } from "../api";
 import { Crest } from "../components/Crest";
 import type { L10n } from "../l10n";
+import type { AudioDetailLevel, AudioSource, VoiceSpeed } from "../prefs";
 import type { AuthUser, Language, Team } from "../types";
 
 interface SettingsViewProps {
@@ -14,6 +15,12 @@ interface SettingsViewProps {
   onSignedOut: () => void;
   onLanguage: (language: Language) => void;
   onOpenPicker: () => void;
+  audioSource: AudioSource;
+  voiceSpeed: VoiceSpeed;
+  audioDetailLevel: AudioDetailLevel;
+  onAudioSource: (source: AudioSource) => void;
+  onVoiceSpeed: (speed: VoiceSpeed) => void;
+  onAudioDetailLevel: (level: AudioDetailLevel) => void;
 }
 
 export function SettingsView({
@@ -26,6 +33,12 @@ export function SettingsView({
   onSignedOut,
   onLanguage,
   onOpenPicker,
+  audioSource,
+  voiceSpeed,
+  audioDetailLevel,
+  onAudioSource,
+  onVoiceSpeed,
+  onAudioDetailLevel,
 }: SettingsViewProps) {
   const [usernameDraft, setUsernameDraft] = useState(authUser?.username ?? "");
   const [avail, setAvail] = useState<{ checking: boolean; ok: boolean | null; msg?: string }>({
@@ -235,6 +248,47 @@ export function SettingsView({
         </span>
         <span className="faint">›</span>
       </button>
+      <div className="card card-pad audio-settings-card">
+        <strong>🔊 {l10n.audioSettingsTitle}</strong>
+        <div className="audio-settings-row">
+          <span className="audio-settings-label">{l10n.audioDefaultSourceLabel}</span>
+          <div className="segmented">
+            <button type="button" className={audioSource === "narration" ? "active" : ""} onClick={() => onAudioSource("narration")}>
+              {l10n.audioNarration}
+            </button>
+            <button type="button" className={audioSource === "radio" ? "active" : ""} onClick={() => onAudioSource("radio")}>
+              {l10n.audioRadio}
+            </button>
+          </div>
+        </div>
+        <div className="audio-settings-row">
+          <span className="audio-settings-label">{l10n.audioVoiceSpeedLabel}</span>
+          <div className="segmented">
+            <button type="button" className={voiceSpeed === "slow" ? "active" : ""} onClick={() => onVoiceSpeed("slow")}>
+              {l10n.audioSpeedSlow}
+            </button>
+            <button type="button" className={voiceSpeed === "normal" ? "active" : ""} onClick={() => onVoiceSpeed("normal")}>
+              {l10n.audioSpeedNormal}
+            </button>
+            <button type="button" className={voiceSpeed === "fast" ? "active" : ""} onClick={() => onVoiceSpeed("fast")}>
+              {l10n.audioSpeedFast}
+            </button>
+          </div>
+        </div>
+        <div className="audio-settings-row">
+          <span className="audio-settings-label">{l10n.audioDetailLevelLabel}</span>
+          <div className="segmented">
+            <button type="button" className={audioDetailLevel === "keyPlays" ? "active" : ""} onClick={() => onAudioDetailLevel("keyPlays")}>
+              {l10n.audioDetailKeyPlays}
+            </button>
+            <button type="button" className={audioDetailLevel === "everyPitch" ? "active" : ""} onClick={() => onAudioDetailLevel("everyPitch")}>
+              {l10n.audioDetailEveryPitch}
+            </button>
+          </div>
+          <p className="faint" style={{ margin: 0, fontSize: 12 }}>{l10n.audioDetailHint}</p>
+        </div>
+      </div>
+
       <div className="card card-pad" style={{ display: "grid", gap: 8 }}>
         <strong>{l10n.appInfo}</strong>
         <p className="muted" style={{ margin: 0 }}>

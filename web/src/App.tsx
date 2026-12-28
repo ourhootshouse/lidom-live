@@ -12,20 +12,31 @@ import {
 } from "./api";
 import { Crest } from "./components/Crest";
 import { AuthModal } from "./components/AuthModal";
+import { NarrationMiniPlayer } from "./components/NarrationMiniPlayer";
+import { useNarration } from "./narration";
 import { CalendarSheet, FavoriteTeamPicker } from "./components/Sheets";
 import { addDaysIso, isValidCalendarDate, todayIso } from "./dates";
 import { createL10n } from "./l10n";
 import {
+  readAudioDetailLevel,
+  readAudioSource,
   readCachedUser,
   readFavoriteTeamId,
   readLanguage,
   readOnboardingComplete,
   readSessionToken,
+  readVoiceSpeed,
+  writeAudioDetailLevel,
+  writeAudioSource,
   writeCachedUser,
   writeFavoriteTeamId,
   writeLanguage,
   writeOnboardingComplete,
   writeSessionToken,
+  writeVoiceSpeed,
+  type AudioDetailLevel,
+  type AudioSource,
+  type VoiceSpeed,
 } from "./prefs";
 import { parseHash, writeHash } from "./route";
 import { FALLBACK_TEAMS } from "./teams";
@@ -68,6 +79,10 @@ function TabIcon({ d }: { d: string }) {
 
 export function App() {
   const [language, setLanguage] = useState<Language>(() => readLanguage());
+  const [audioSource, setAudioSource] = useState<AudioSource>(() => readAudioSource());
+  const [voiceSpeed, setVoiceSpeed] = useState<VoiceSpeed>(() => readVoiceSpeed());
+  const [audioDetailLevel, setAudioDetailLevel] = useState<AudioDetailLevel>(() => readAudioDetailLevel());
+  const narration = useNarration(language, voiceSpeed, audioDetailLevel);
   const [favoriteTeamId, setFavoriteTeamId] = useState<number | null>(() => readFavoriteTeamId());
   const [onboarded, setOnboarded] = useState(() => readOnboardingComplete());
   const [authUser, setAuthUser] = useState<AuthUser | null>(() =>
@@ -519,9 +534,32 @@ export function App() {
             onSignedOut={handleSignedOut}
             onLanguage={applyLanguage}
             onOpenPicker={() => setPickerOpen(true)}
+            audioSource={audioSource}
+            voiceSpeed={voiceSpeed}
+            audioDetailLevel={audioDetailLevel}
+            onAudioSource={(s) => {
+              setAudioSource(s);
+              writeAudioSource(s);
+            }}
+            onVoiceSpeed={(s) => {
+              setVoiceSpeed(s);
+              writeVoiceSpeed(s);
+            }}
+            onAudioDetailLevel={(l) => {
+              setAudioDetailLevel(l);
+              writeAudioDetailLevel(l);
+            }}
           />
         ) : null}
       </div>
+
+      {narration.isRunning && route.gamePk !== narration.activeGamePk ? (
+        <NarrationMiniPlayer
+          narration={narration}
+          l10n={l10n}
+          onOpenGame={openGame}
+        />
+      ) : null}
 
       <nav className="tabbar">
         {TABS.map((tab) => (
@@ -577,6 +615,8 @@ export function App() {
             loading={detailLoading}
             error={detailError}
             authUser={authUser}
+            defaultAudioSource={audioSource}
+            narration={narration}
             onOpenAuth={() => setAuthOpen(true)}
             onClose={closeGame}
           />

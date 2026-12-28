@@ -8,6 +8,7 @@ struct LidomApp: App {
     @StateObject private var push: PushNotificationManager
     @StateObject private var liveActivities: LiveActivityManager
     @StateObject private var auth: AuthStore
+    @StateObject private var narration: NarrationManager
     private let api: APIClient
 
     init() {
@@ -16,6 +17,7 @@ struct LidomApp: App {
         _push = StateObject(wrappedValue: PushNotificationManager(api: client))
         _liveActivities = StateObject(wrappedValue: LiveActivityManager(api: client))
         _auth = StateObject(wrappedValue: AuthStore(api: client))
+        _narration = StateObject(wrappedValue: NarrationManager(api: client))
     }
 
     var body: some Scene {
@@ -25,12 +27,14 @@ struct LidomApp: App {
                 .environmentObject(push)
                 .environmentObject(liveActivities)
                 .environmentObject(auth)
+                .environmentObject(narration)
                 .environmentObject(AdManager.shared)
                 .environment(\.locale, preferences.language.locale)
                 .tint(LidomTheme.accent)
                 .onAppear {
                     push.attach(preferences: preferences)
                     liveActivities.attach(preferences: preferences)
+                    narration.attach(preferences: preferences)
                     LidomAppDelegate.pushManager = push
                     api.configure(baseURLString: preferences.backendURL, useMockData: preferences.useMockData)
                     AdManager.shared.start()

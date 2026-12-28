@@ -4,6 +4,7 @@ struct GameDetailView: View {
     @EnvironmentObject private var preferences: PreferencesStore
     @EnvironmentObject private var liveActivities: LiveActivityManager
     @EnvironmentObject private var auth: AuthStore
+    @EnvironmentObject private var narration: NarrationManager
     @StateObject private var model: GameDetailViewModel
     @State private var commentDraft = ""
     @State private var needsNickname = false
@@ -19,6 +20,7 @@ struct GameDetailView: View {
             VStack(alignment: .leading, spacing: 16) {
                 if let detail = model.detail {
                     hero(detail)
+                    GameAudioBarView(detail: detail)
                     pinButton(detail)
                     PillSegmentedControl(
                         options: GameDetailViewModel.Tab.allCases,
@@ -54,7 +56,12 @@ struct GameDetailView: View {
         .toolbar(.visible, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            AdBannerDock()
+            VStack(spacing: 0) {
+                if narration.isRunning && narration.activeGamePk != model.detail?.gamePk {
+                    NarrationMiniPlayerView()
+                }
+                AdBannerDock()
+            }
         }
         .onAppear {
             AdManager.shared.suppressRootBanner = true

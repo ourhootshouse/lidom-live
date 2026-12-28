@@ -18,6 +18,9 @@ enum PreferenceKey {
     static let language = "language"
     static let nickname = "nickname"
     static let pickemDeviceId = "pickemDeviceId"
+    static let audioDefaultSource = "audioDefaultSource"
+    static let audioVoiceSpeed = "audioVoiceSpeed"
+    static let audioDetailLevel = "audioDetailLevel"
 }
 
 enum AppConfig {

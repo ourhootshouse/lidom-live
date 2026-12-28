@@ -29,6 +29,7 @@ struct SettingsView: View {
                     accountCard
                         .id("nickname-profile")
                     languageCard
+                    audioCard
                     favoriteCard
                     alertsCard
                     liveActivitiesCard
@@ -286,6 +287,62 @@ struct SettingsView: View {
             usernameAvailability = res
             checkingUsername = false
         }
+    }
+
+    private var audioCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                Image(systemName: "speaker.wave.2.fill")
+                    .foregroundStyle(Color(hex: "#F5B700"))
+                Text(L10n.audioSettingsTitle)
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(LidomTheme.text)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.audioDefaultSourceLabel)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(LidomTheme.muted)
+                PillSegmentedControl(
+                    options: AudioSource.allCases,
+                    selection: $preferences.audioDefaultSource,
+                    title: { $0 == .narration ? L10n.audioNarration : L10n.audioRadio }
+                )
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.audioVoiceSpeedLabel)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(LidomTheme.muted)
+                PillSegmentedControl(
+                    options: VoiceSpeed.allCases,
+                    selection: $preferences.audioVoiceSpeed,
+                    title: {
+                        switch $0 {
+                        case .slow: return L10n.audioSpeedSlow
+                        case .normal: return L10n.audioSpeedNormal
+                        case .fast: return L10n.audioSpeedFast
+                        }
+                    }
+                )
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.audioDetailLevelLabel)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(LidomTheme.muted)
+                PillSegmentedControl(
+                    options: AudioDetailLevel.allCases,
+                    selection: $preferences.audioDetailLevel,
+                    title: { $0 == .keyPlays ? L10n.audioDetailKeyPlays : L10n.audioDetailEveryPitch }
+                )
+                Text(L10n.audioDetailHint)
+                    .font(.caption2)
+                    .foregroundStyle(LidomTheme.faint)
+            }
+        }
+        .padding(16)
+        .lidomCard()
     }
 
     private var languageCard: some View {

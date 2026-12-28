@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import {fetchComments, hasStarted, isFinalGame, isLiveGame, postComment, visibleScore, toggleCommentReaction } from "../api";
 import { TurnstileWidget } from "../components/TurnstileWidget";
 import { BaseDiamond } from "../components/BaseDiamond";
+import { GameAudioBar } from "../components/GameAudioBar";
+import type { NarrationState } from "../narration";
+import type { AudioSource } from "../prefs";
 import { Crest } from "../components/Crest";
 import { StatusPill } from "../components/GameCard";
 import { localTime, mediumDate } from "../dates";
@@ -18,11 +21,13 @@ interface GameDetailViewProps {
   loading: boolean;
   error: string | null;
   authUser: AuthUser | null;
+  defaultAudioSource: AudioSource;
+  narration: NarrationState;
   onOpenAuth: () => void;
   onClose: () => void;
 }
 
-export function GameDetailView({ l10n, detail, previewGame, loading, error, authUser, onOpenAuth, onClose }: GameDetailViewProps) {
+export function GameDetailView({ l10n, detail, previewGame, loading, error, authUser, defaultAudioSource, narration, onOpenAuth, onClose }: GameDetailViewProps) {
   const [tab, setTab] = useState<"box" | "plays" | "comments" | "info">("box");
   const [homeBox, setHomeBox] = useState(false);
 
@@ -43,6 +48,12 @@ export function GameDetailView({ l10n, detail, previewGame, loading, error, auth
         {detail ? (
           <>
             <GameHero detail={detail} l10n={l10n} />
+            <GameAudioBar
+              detail={detail}
+              l10n={l10n}
+              defaultSource={defaultAudioSource}
+              narration={narration}
+            />
             <div className="segmented">
               <button className={tab === "box" ? "active" : ""} onClick={() => setTab("box")}>
                 {l10n.boxScore}

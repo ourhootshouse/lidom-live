@@ -17,14 +17,18 @@ settings:
 packages:
   GoogleMobileAds:
     url: https://github.com/googleads/swift-package-manager-google-mobile-ads.git
-    majorVersion: "13.13.0"
+    exactVersion: 13.13.0
 targets:
   LidomApp:
     type: application
     platform: iOS
     sources:
       - path: LidomApp
+        excludes:
+          - PrivacyInfo.xcprivacy
       - path: Shared
+      - path: LidomApp/PrivacyInfo.xcprivacy
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ourhootshouse.lidom

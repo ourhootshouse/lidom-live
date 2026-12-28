@@ -40,9 +40,9 @@ Team IDs: Licey `672`, Águilas `667`, Toros `668`, Estrellas `669`, Gigantes `6
 | `GET` | `/api/schedule?teamId=&startDate=&endDate=` | Schedule |
 | `GET` | `/api/teams/:teamId/roster?season=YYYY` | Roster grouped by position |
 | `POST` | `/api/devices/register` | APNs device + favorite team + alert prefs |
-| `DELETE` | `/api/devices/:deviceToken` | Unregister device |
+| `DELETE` | `/api/devices` | Unregister device (`token` in JSON body or `X-Device-Token`) |
 | `POST` | `/api/live-activities/register` | Live Activity push token |
-| `DELETE` | `/api/live-activities/:activityPushToken` | Unregister Live Activity |
+| `DELETE` | `/api/live-activities` | Unregister Live Activity (`token` in JSON body or `X-Device-Token`) |
 
 A Cron Trigger (`* * * * *`) no-ops outside the AST evening window unless a game is already live. During the window it diffs `game_states` in D1 and sends:
 
@@ -75,7 +75,7 @@ Set APNs secrets (token-based .p8 key):
 npx wrangler secret put APNS_KEY          # contents of AuthKey_XXXX.p8
 npx wrangler secret put APNS_KEY_ID
 npx wrangler secret put APNS_TEAM_ID
-npx wrangler secret put APNS_BUNDLE_ID    # com.lidom.app
+npx wrangler secret put APNS_BUNDLE_ID    # com.ourhootshouse.lidom
 npx wrangler deploy
 ```
 

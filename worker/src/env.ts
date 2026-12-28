@@ -30,5 +30,5 @@ export function currentLidomSeason(now = new Date()): string {
 }
 
 export function bundleId(env: AppEnv): string {
-  return env.APNS_BUNDLE_ID || "com.lidom.app";
+  return env.APNS_BUNDLE_ID || "com.ourhootshouse.lidom";
 }

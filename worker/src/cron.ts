@@ -1,6 +1,8 @@
 import { createApnsClient, deviceWantsEvent, formatAlertPayload, formatLiveActivityPayload, type ApnsClient } from "./apns";
 import { pruneExpiredCache } from "./cache";
 import {
+  deleteDevice,
+  deleteLiveActivity,
   devicesForTeam,
   getGameState,
   listLiveGameStates,
@@ -11,7 +13,25 @@ import { diffGameState, isFinalState, isOutsideActiveGameWindow, liveActivityCha
 import type { AppEnv } from "./env";
 import { createMlbFetcher, schedulePath, type MlbFetcher } from "./mlb";
 import { flattenSchedule, snapshotFromScoreGame } from "./normalize";
+import { pruneExpiredRateLimits } from "./rateLimit";
 import type { GameStateSnapshot } from "./types";
+
+function isDeadApnsToken(result: { status: number; reason?: string }): boolean {
+  return result.status === 410 || (result.status === 400 && result.reason === "BadDeviceToken");
+}
+
+async function pruneMaintenance(env: AppEnv): Promise<void> {
+  try {
+    await pruneExpiredCache(env.DB);
+  } catch (error) {
+    console.error(JSON.stringify({ message: "cache prune failed", error: String(error) }));
+  }
+  try {
+    await pruneExpiredRateLimits(env.DB);
+  } catch (error) {
+    console.error(JSON.stringify({ message: "rate limit prune failed", error: String(error) }));
+  }
+}
 
 export interface CronResult {
   skipped: boolean;
@@ -35,6 +55,7 @@ function todayAst(now: Date): string {
 
 export async function runScheduledPoll(env: AppEnv, deps: CronDeps = {}): Promise<CronResult> {
   const now = deps.now ?? new Date();
+  await pruneMaintenance(env);
   const liveStates = await listLiveGameStates(env.DB);
   if (isOutsideActiveGameWindow(now, liveStates)) {
     return {
@@ -74,6 +95,7 @@ export async function runScheduledPoll(env: AppEnv, deps: CronDeps = {}): Promis
           if (!deviceWantsEvent(device, event.type)) continue;
           const result = await apns.sendAlert(device.deviceToken, formatAlertPayload(event), device.sandbox);
           if (result.ok) alertsSent += 1;
+          else if (isDeadApnsToken(result)) await deleteDevice(env.DB, device.deviceToken);
         }
       }
     }
@@ -89,17 +111,12 @@ export async function runScheduledPoll(env: AppEnv, deps: CronDeps = {}): Promis
             activity.sandbox,
           );
           if (result.ok) liveActivitiesSent += 1;
+          else if (isDeadApnsToken(result)) await deleteLiveActivity(env.DB, activity.activityPushToken);
         }
       }
     }
 
     await saveGameState(env.DB, current);
-  }
-
-  try {
-    await pruneExpiredCache(env.DB);
-  } catch (error) {
-    console.error(JSON.stringify({ message: "cache prune failed", error: String(error) }));
   }
 
   console.log(

@@ -20,4 +20,16 @@ enum PreferenceKey {
 
 enum AppConfig {
     static let defaultBackendURL = "https://lidom-api.ourhootshouse.workers.dev"
+
+    static func sanitizedBackendURL(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed),
+              url.scheme?.lowercased() == "https",
+              let host = url.host,
+              !host.isEmpty
+        else {
+            return defaultBackendURL
+        }
+        return trimmed
+    }
 }

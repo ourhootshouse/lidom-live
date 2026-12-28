@@ -38,17 +38,18 @@ final class PreferencesStore: ObservableObject {
         let storedTeam = defaults.object(forKey: PreferenceKey.favoriteTeamId) as? Int
         favoriteTeamId = storedTeam
         hasCompletedOnboarding = defaults.bool(forKey: PreferenceKey.hasCompletedOnboarding)
-        backendURL = defaults.string(forKey: PreferenceKey.backendURL) ?? AppConfig.defaultBackendURL
+        backendURL = AppConfig.sanitizedBackendURL(defaults.string(forKey: PreferenceKey.backendURL) ?? AppConfig.defaultBackendURL)
         useMockData = defaults.bool(forKey: PreferenceKey.useMockData)
         alertGameStart = defaults.object(forKey: PreferenceKey.alertGameStart) as? Bool ?? true
         alertScoreChanges = defaults.object(forKey: PreferenceKey.alertScoreChanges) as? Bool ?? true
         alertFinalScore = defaults.object(forKey: PreferenceKey.alertFinalScore) as? Bool ?? true
-        deviceToken = defaults.string(forKey: PreferenceKey.deviceToken)
+        deviceToken = KeychainStore.readDeviceToken()
         let storedLanguage = defaults.string(forKey: PreferenceKey.language)
         language = AppLanguage(rawValue: storedLanguage ?? "") ?? .spanish
         if storedLanguage == nil {
             defaults.set(language.rawValue, forKey: PreferenceKey.language)
         }
+        defaults.set(backendURL, forKey: PreferenceKey.backendURL)
     }
 
     var favoriteTeam: Team? {
@@ -70,14 +71,12 @@ final class PreferencesStore: ObservableObject {
             defaults.set(favoriteTeamId, forKey: PreferenceKey.favoriteTeamId)
         }
         defaults.set(hasCompletedOnboarding, forKey: PreferenceKey.hasCompletedOnboarding)
-        defaults.set(backendURL, forKey: PreferenceKey.backendURL)
+        defaults.set(AppConfig.sanitizedBackendURL(backendURL), forKey: PreferenceKey.backendURL)
         defaults.set(useMockData, forKey: PreferenceKey.useMockData)
         defaults.set(alertGameStart, forKey: PreferenceKey.alertGameStart)
         defaults.set(alertScoreChanges, forKey: PreferenceKey.alertScoreChanges)
         defaults.set(alertFinalScore, forKey: PreferenceKey.alertFinalScore)
         defaults.set(language.rawValue, forKey: PreferenceKey.language)
-        if let deviceToken {
-            defaults.set(deviceToken, forKey: PreferenceKey.deviceToken)
-        }
+        KeychainStore.writeDeviceToken(deviceToken)
     }
 }

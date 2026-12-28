@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { handleApi } from "../src/routes";
-import { liveScheduleGame, sampleScheduleGame, testEnv } from "./helpers";
+import { liveScheduleGame, sampleScheduleGame, TEST_ACTIVITY_TOKEN, TEST_DEVICE_TOKEN, testEnv } from "./helpers";
 
 function mlbStub(routes: Record<string, unknown>) {
   return async (path: string) => {
@@ -64,7 +64,7 @@ describe("D1 route handlers", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          deviceToken: "abc123",
+          deviceToken: TEST_DEVICE_TOKEN,
           favoriteTeamId: 672,
           preferences: { gameStart: true, scoreChanges: false, finalScore: true },
           sandbox: true,
@@ -75,13 +75,20 @@ describe("D1 route handlers", () => {
     expect(register.status).toBe(200);
 
     const row = await env.DB.prepare("SELECT favorite_team_id, score_changes, sandbox FROM devices WHERE device_token = ?")
-      .bind("abc123")
+      .bind(TEST_DEVICE_TOKEN)
       .first<{ favorite_team_id: number; score_changes: number; sandbox: number }>();
     expect(row).toMatchObject({ favorite_team_id: 672, score_changes: 0, sandbox: 1 });
 
-    const del = await handleApi(new Request("https://lidom.test/api/devices/abc123", { method: "DELETE" }), env);
+    const del = await handleApi(
+      new Request("https://lidom.test/api/devices", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: TEST_DEVICE_TOKEN }),
+      }),
+      env,
+    );
     expect(del.status).toBe(200);
-    const gone = await env.DB.prepare("SELECT device_token FROM devices WHERE device_token = ?").bind("abc123").first();
+    const gone = await env.DB.prepare("SELECT device_token FROM devices WHERE device_token = ?").bind(TEST_DEVICE_TOKEN).first();
     expect(gone).toBeNull();
   });
 
@@ -92,9 +99,9 @@ describe("D1 route handlers", () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          activityPushToken: "live-token",
+          activityPushToken: TEST_ACTIVITY_TOKEN,
           gamePk: 876312,
-          deviceToken: "abc123",
+          deviceToken: TEST_DEVICE_TOKEN,
           sandbox: false,
         }),
       }),
@@ -102,13 +109,19 @@ describe("D1 route handlers", () => {
     );
     expect(register.status).toBe(200);
     const row = await env.DB.prepare("SELECT game_pk FROM live_activities WHERE activity_push_token = ?")
-      .bind("live-token")
+      .bind(TEST_ACTIVITY_TOKEN)
       .first<{ game_pk: number }>();
     expect(row?.game_pk).toBe(876312);
 
-    await handleApi(new Request("https://lidom.test/api/live-activities/live-token", { method: "DELETE" }), env);
+    await handleApi(
+      new Request("https://lidom.test/api/live-activities", {
+        method: "DELETE",
+        headers: { "X-Device-Token": TEST_ACTIVITY_TOKEN },
+      }),
+      env,
+    );
     const gone = await env.DB.prepare("SELECT activity_push_token FROM live_activities WHERE activity_push_token = ?")
-      .bind("live-token")
+      .bind(TEST_ACTIVITY_TOKEN)
       .first();
     expect(gone).toBeNull();
   });
@@ -118,7 +131,7 @@ describe("D1 route handlers", () => {
     const badTeam = await handleApi(
       new Request("https://lidom.test/api/devices/register", {
         method: "POST",
-        body: JSON.stringify({ deviceToken: "x", favoriteTeamId: 999 }),
+        body: JSON.stringify({ deviceToken: TEST_DEVICE_TOKEN, favoriteTeamId: 999 }),
       }),
       env,
     );

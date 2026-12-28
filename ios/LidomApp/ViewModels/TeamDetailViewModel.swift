@@ -41,7 +41,7 @@ final class TeamDetailViewModel: ObservableObject {
         errorMessage = nil
         let calendar = DateFormatting.astCalendar
         let start = calendar.date(byAdding: .day, value: -21, to: Date()) ?? Date()
-        let end = calendar.date(byAdding: .day, value: 28, to: Date()) ?? Date()
+        let end = calendar.date(byAdding: .day, value: 24, to: Date()) ?? Date()
         do {
             let response = try await api.schedule(
                 teamId: team.id,

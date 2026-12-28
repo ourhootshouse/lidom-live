@@ -3,13 +3,26 @@ name: iOS TestFlight
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   release:
     runs-on: macos-26
     timeout-minutes: 60
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Require main before signing secrets
+        if: github.ref != 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          echo "Refusing to access signing secrets unless this workflow is running on refs/heads/main (got ${GITHUB_REF})."
+          echo "GitHub Environment protection rules, if configured, still need to be set in repository settings."
+          exit 1
 
       - name: Select newest Xcode 26+
         run: |
@@ -48,7 +61,18 @@ jobs:
         working-directory: ios
         run: |
           set -euo pipefail
-          brew install xcodegen
+          XCODEGEN_VERSION="2.49.1"
+          XCODEGEN_SHA256="85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b"
+          ZIP_PATH="$RUNNER_TEMP/xcodegen.zip"
+          curl -fsSL -o "$ZIP_PATH" "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+          echo "${XCODEGEN_SHA256}  ${ZIP_PATH}" | shasum -a 256 -c -
+          unzip -q "$ZIP_PATH" -d "$RUNNER_TEMP/xcodegen-dist"
+          sudo mkdir -p /usr/local/bin /usr/local/share
+          sudo cp "$RUNNER_TEMP/xcodegen-dist/xcodegen/bin/xcodegen" /usr/local/bin/xcodegen
+          sudo chmod +x /usr/local/bin/xcodegen
+          sudo rm -rf /usr/local/share/xcodegen
+          sudo cp -R "$RUNNER_TEMP/xcodegen-dist/xcodegen/share/xcodegen" /usr/local/share/xcodegen
+          xcodegen --version
           xcodegen generate
 
       - name: Install signing assets
@@ -72,7 +96,7 @@ jobs:
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security import "$CERT_PATH" -P "$IOS_DIST_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$IOS_DIST_CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security list-keychain -d user -s "$KEYCHAIN_PATH" login.keychain
 
@@ -144,3 +168,22 @@ jobs:
           xcrun altool --upload-app --type ios --file "$IPA" \
             --apiKey "$APP_STORE_CONNECT_API_KEY_ID" \
             --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
+
+      - name: Cleanup signing materials
+        if: always()
+        run: |
+          set +e
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          if [ -f "$KEYCHAIN_PATH" ]; then
+            security delete-keychain "$KEYCHAIN_PATH"
+          fi
+          rm -f "$RUNNER_TEMP/dist.p12"
+          rm -f "$RUNNER_TEMP/app.mobileprovision"
+          rm -f "$RUNNER_TEMP/ext.mobileprovision"
+          rm -f "$RUNNER_TEMP/xcodegen.zip"
+          rm -rf "$HOME/.appstoreconnect/private_keys"
+          rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/"*.mobileprovision
+          if command -v shred >/dev/null 2>&1; then
+            shred -u "$RUNNER_TEMP/dist.p12" 2>/dev/null
+          fi
+          exit 0

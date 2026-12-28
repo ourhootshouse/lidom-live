@@ -20,7 +20,9 @@ struct SettingsView: View {
                     alertsCard
                     liveActivitiesCard
                     adsCard
+                    #if DEBUG
                     developerCard
+                    #endif
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)

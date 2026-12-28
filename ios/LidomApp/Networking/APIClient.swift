@@ -27,7 +27,8 @@ final class APIClient {
     }
 
     func configure(baseURLString: String, useMockData: Bool) {
-        if let url = URL(string: baseURLString) {
+        let sanitized = AppConfig.sanitizedBackendURL(baseURLString)
+        if let url = URL(string: sanitized) {
             self.baseURL = url
         }
         self.useMockData = useMockData
@@ -89,7 +90,7 @@ final class APIClient {
 
     func unregisterDevice(token: String) async throws {
         if useMockData { return }
-        try await delete("/api/devices/\(token)")
+        try await delete("/api/devices", token: token)
     }
 
     func registerLiveActivity(activityPushToken: String, gamePk: Int, deviceToken: String?, sandbox: Bool) async throws {
@@ -105,7 +106,7 @@ final class APIClient {
 
     func unregisterLiveActivity(token: String) async throws {
         if useMockData { return }
-        try await delete("/api/live-activities/\(token)")
+        try await delete("/api/live-activities", token: token)
     }
 
     private func get<T: Decodable>(_ path: String, query: [String: String] = [:]) async throws -> T {
@@ -127,8 +128,11 @@ final class APIClient {
         try validate(response)
     }
 
-    private func delete(_ path: String) async throws {
-        let request = try makeRequest(path: path, query: [:], method: "DELETE")
+    private func delete(_ path: String, token: String) async throws {
+        var request = try makeRequest(path: path, query: [:], method: "DELETE")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(token, forHTTPHeaderField: "X-Device-Token")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["token": token], options: [])
         let (_, response) = try await session.data(for: request)
         try validate(response)
     }

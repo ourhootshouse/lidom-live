@@ -8,10 +8,13 @@ export function testEnv(overrides: Partial<AppEnv> = {}): AppEnv {
     LIDOM_SPORT_ID: "17",
     LIDOM_LEAGUE_ID: "131",
     DEFAULT_SEASON: "2026",
-    APNS_BUNDLE_ID: "com.lidom.app",
+    APNS_BUNDLE_ID: "com.ourhootshouse.lidom",
     ...overrides,
   } as AppEnv;
 }
+
+export const TEST_DEVICE_TOKEN = "a".repeat(64);
+export const TEST_ACTIVITY_TOKEN = "b".repeat(64);
 
 export const sampleScheduleGame = {
   gamePk: 851441,

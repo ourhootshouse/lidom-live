@@ -53,7 +53,7 @@ export function createL10n(language: Language) {
     ),
     continueWith: (teamName: string) => t(`Continuar con ${teamName}`, `Continue with ${teamName}`),
     boxScore: "Box Score",
-    playByPlay: t("Jugada a Jugada", "Play-by-Play"),
+    playByPlay: t("Jugadas", "Plays"),
     info: t("Resumen", "Info"),
     batting: t("Bateo", "Batting"),
     pitching: t("Pitcheo", "Pitching"),

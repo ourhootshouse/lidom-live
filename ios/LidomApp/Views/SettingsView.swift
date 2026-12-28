@@ -6,9 +6,11 @@ struct SettingsView: View {
     @EnvironmentObject private var liveActivities: LiveActivityManager
     @ObservedObject private var ads = AdManager.shared
     @State private var showTeamPicker = false
+    @FocusState private var nicknameFocused: Bool
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(L10n.tabSettings)
@@ -16,6 +18,8 @@ struct SettingsView: View {
                         .foregroundStyle(LidomTheme.text)
                         .padding(.top, 8)
 
+                    profileCard
+                        .id("nickname-profile")
                     languageCard
                     favoriteCard
                     alertsCard
@@ -27,6 +31,9 @@ struct SettingsView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
+            }
+            .onAppear { focusNicknameIfRequested(proxy) }
+            .onChange(of: preferences.settingsNicknameRequest) { _, _ in focusNicknameIfRequested(proxy) }
             }
             .lidomScreenBackground()
             .navigationBarTitleDisplayMode(.inline)
@@ -45,6 +52,51 @@ struct SettingsView: View {
             .onChange(of: preferences.alertScoreChanges) { _, _ in Task { await push.syncRegistration() } }
             .onChange(of: preferences.alertFinalScore) { _, _ in Task { await push.syncRegistration() } }
         }
+    }
+
+    private func focusNicknameIfRequested(_ proxy: ScrollViewProxy) {
+        guard preferences.focusNicknameInSettings else { return }
+        preferences.focusNicknameInSettings = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            withAnimation { proxy.scrollTo("nickname-profile", anchor: .top) }
+            nicknameFocused = true
+        }
+    }
+
+    private var profileCard: some View {
+        let trimmedCount = preferences.nickname.trimmingCharacters(in: .whitespacesAndNewlines).count
+        let tooShort = trimmedCount > 0 && trimmedCount < PreferencesStore.nicknameMinLength
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(L10n.profileTitle)
+                .font(.headline)
+                .foregroundStyle(LidomTheme.text)
+            Text(L10n.nicknameLabel)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(LidomTheme.muted)
+            TextField(L10n.commentNicknamePlaceholder, text: $preferences.nickname)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .focused($nicknameFocused)
+                .submitLabel(.done)
+                .padding(10)
+                .background(LidomTheme.cardAlt, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(nicknameFocused ? Color(hex: "#F5B700") : Color.clear, lineWidth: 1.5)
+                )
+                .foregroundStyle(LidomTheme.text)
+                .onChange(of: preferences.nickname) { _, newValue in
+                    if newValue.count > PreferencesStore.nicknameMaxLength {
+                        preferences.nickname = String(newValue.prefix(PreferencesStore.nicknameMaxLength))
+                    }
+                }
+            Text(tooShort ? "\(L10n.nicknameTooShort) \(L10n.nicknameHelp)" : L10n.nicknameHelp)
+                .font(.footnote)
+                .foregroundStyle(tooShort ? LidomTheme.warning : LidomTheme.faint)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .lidomCard()
     }
 
     private var languageCard: some View {

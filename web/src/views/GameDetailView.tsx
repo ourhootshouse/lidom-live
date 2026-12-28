@@ -5,7 +5,8 @@ import { Crest } from "../components/Crest";
 import { StatusPill } from "../components/GameCard";
 import { localTime, mediumDate } from "../dates";
 import type { L10n } from "../l10n";
-import { readFavoriteTeamId, readNickname, writeNickname } from "../prefs";
+import { NicknameSettingsLink } from "../components/NicknameLink";
+import { readFavoriteTeamId, savedNickname } from "../prefs";
 import { identityFor, teamColor } from "../teams";
 import type { BoxscoreTeam, GameComment, GameDetail, PlayByPlayItem, ScoreGame } from "../types";
 
@@ -425,8 +426,8 @@ function CommentsTab({ gamePk, l10n }: { gamePk: number; l10n: L10n }) {
   const [loading, setLoading] = useState(true);
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [nickname, setNickname] = useState(() => readNickname());
   const [body, setBody] = useState("");
+  const [needsNickname, setNeedsNickname] = useState(false);
 
   async function refresh() {
     setLoading(true);
@@ -449,11 +450,16 @@ function CommentsTab({ gamePk, l10n }: { gamePk: number; l10n: L10n }) {
     e.preventDefault();
     const trimmed = body.trim();
     if (!trimmed) return;
+    const nickname = savedNickname();
+    if (!nickname) {
+      setNeedsNickname(true);
+      return;
+    }
     setPosting(true);
     setError(null);
     try {
       const created = await postComment(gamePk, {
-        nickname: nickname.trim().length >= 2 ? nickname.trim() : "FanRD",
+        nickname,
         teamId: readFavoriteTeamId(),
         body: trimmed,
       });
@@ -475,16 +481,7 @@ function CommentsTab({ gamePk, l10n }: { gamePk: number; l10n: L10n }) {
             ↻
           </button>
         </div>
-        <input
-          className="comment-input"
-          value={nickname}
-          onChange={(e) => {
-            setNickname(e.target.value);
-            writeNickname(e.target.value);
-          }}
-          placeholder={l10n.commentNickname}
-          maxLength={24}
-        />
+        <NicknameSettingsLink l10n={l10n} hint={needsNickname} />
         <div style={{ display: "flex", gap: 8 }}>
           <input
             className="comment-input"

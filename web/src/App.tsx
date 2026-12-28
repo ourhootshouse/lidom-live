@@ -456,6 +456,7 @@ export function App() {
             l10n={l10n}
             language={language}
             favoriteTeam={favoriteTeam}
+            focusNickname={route.focus === "nickname"}
             onLanguage={applyLanguage}
             onOpenPicker={() => setPickerOpen(true)}
           />

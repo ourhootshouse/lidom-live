@@ -57,7 +57,7 @@ enum L10n {
 
     // MARK: - Game Detail
     static var boxScore: String { "Box Score" }
-    static var playByPlay: String { pick("Jugada a Jugada", "Play-by-Play") }
+    static var playByPlay: String { pick("Jugadas", "Plays") }
     static var info: String { pick("Resumen", "Info") }
     static var batting: String { pick("Bateo", "Batting") }
     static var pitching: String { pick("Pitcheo", "Pitching") }
@@ -381,6 +381,23 @@ enum L10n {
     // MARK: - Comments
     static var commentsTab: String { pick("Comentarios", "Comments") }
     static var commentNicknamePlaceholder: String { pick("Tu apodo (ej. ElTigreRD)", "Your nickname") }
+    static var profileTitle: String { pick("Perfil", "Profile") }
+    static var nicknameLabel: String { pick("Apodo", "Nickname") }
+    static var nicknameHelp: String {
+        pick(
+            "Se usa en el Pick'Em Diario y en los Comentarios de cada juego. Entre 2 y 24 caracteres.",
+            "Used for Daily Pick'Em and game Comments. Between 2 and 24 characters."
+        )
+    }
+    static var nicknameTooShort: String { pick("Usa al menos 2 caracteres.", "Use at least 2 characters.") }
+    static var editNickname: String { pick("Cambiar", "Edit") }
+    static var setNicknameInSettings: String { pick("Configura tu apodo en Ajustes", "Set nickname in Settings") }
+    static var nicknameNeededToComment: String {
+        pick("Configura tu apodo en Ajustes para comentar.", "Set your nickname in Settings to comment.")
+    }
+    static func nicknameDisplay(_ nickname: String) -> String {
+        pick("Apodo: \(nickname)", "Nickname: \(nickname)")
+    }
     static var commentBodyPlaceholder: String { pick("Escribe tu comentario del juego...", "Drop your take on the game...") }
     static var sendComment: String { pick("Enviar", "Post") }
     static var noCommentsYet: String {

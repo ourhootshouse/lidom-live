@@ -34,6 +34,10 @@ final class PreferencesStore: ObservableObject {
     @Published var nickname: String {
         didSet { defaults.set(nickname, forKey: PreferenceKey.nickname) }
     }
+    /// Incremented whenever a screen asks to jump to the nickname field in Settings.
+    @Published var settingsNicknameRequest: Int = 0
+    /// True while Settings should focus the nickname field for the latest request.
+    @Published var focusNicknameInSettings: Bool = false
 
     let pickemDeviceId: String
     private let defaults = AppGroup.defaults
@@ -69,9 +73,24 @@ final class PreferencesStore: ObservableObject {
         return MockData.team(favoriteTeamId)
     }
 
+    static let nicknameMinLength = 2
+    static let nicknameMaxLength = 24
+
     var effectiveNickname: String {
         let trimmed = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.count >= 2 ? trimmed : "FanRD"
+    }
+
+    /// Trimmed nickname saved in Settings, or nil when unset / shorter than 2 characters.
+    var savedNickname: String? {
+        let trimmed = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.count >= Self.nicknameMinLength ? String(trimmed.prefix(Self.nicknameMaxLength)) : nil
+    }
+
+    /// Ask RootView to switch to the Settings tab and focus the nickname field.
+    func requestNicknameSettings() {
+        focusNicknameInSettings = true
+        settingsNicknameRequest += 1
     }
 
     func completeOnboarding(teamId: Int) {

@@ -307,6 +307,7 @@ export interface PickemResponse {
 
 export interface RouteState {
   tab: TabId;
+  focus?: "nickname";
   date?: string;
   teamId?: number;
   gamePk?: number;

@@ -48,8 +48,20 @@ export function readNickname(): string {
 }
 
 export function writeNickname(nickname: string): void {
-  localStorage.setItem(KEYS.nickname, nickname);
+  localStorage.setItem(KEYS.nickname, nickname.slice(0, NICKNAME_MAX));
 }
+
+export const NICKNAME_MIN = 2;
+export const NICKNAME_MAX = 24;
+
+/** Trimmed nickname from Settings, or "" when unset / too short to be valid. */
+export function savedNickname(): string {
+  const trimmed = readNickname().trim();
+  return trimmed.length >= NICKNAME_MIN ? trimmed.slice(0, NICKNAME_MAX) : "";
+}
+
+export const NICKNAME_SETTINGS_HASH = "#/settings?focus=nickname";
+
 
 export function getOrCreateDeviceId(): string {
   const existing = localStorage.getItem(KEYS.deviceId);

@@ -12,7 +12,10 @@ function parseGamePk(value: string | undefined): number | undefined {
 }
 
 export function parseHash(hash: string): RouteState {
-  const raw = hash.replace(/^#/, "").replace(/^\//, "");
+  const rawWithQuery = hash.replace(/^#/, "").replace(/^\//, "");
+  const queryIndex = rawWithQuery.indexOf("?");
+  const raw = queryIndex >= 0 ? rawWithQuery.slice(0, queryIndex) : rawWithQuery;
+  const query = new URLSearchParams(queryIndex >= 0 ? rawWithQuery.slice(queryIndex + 1) : "");
   const parts = raw.split("/").filter(Boolean);
   const head = parts[0] ?? "scores";
 
@@ -42,6 +45,7 @@ export function parseHash(hash: string): RouteState {
   }
 
   const tab = TABS.includes(head as TabId) ? (head as TabId) : "scores";
+  if (tab === "settings" && query.get("focus") === "nickname") return { tab, focus: "nickname" };
   return { tab };
 }
 

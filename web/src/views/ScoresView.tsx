@@ -7,7 +7,8 @@ import { GameCard, StatusPill } from "../components/GameCard";
 import { dateStrip, localTime, todayIso } from "../dates";
 import type { L10n } from "../l10n";
 import { teamColor, withAlpha } from "../teams";
-import { getOrCreateDeviceId, readNickname, writeNickname } from "../prefs";
+import { NicknameSettingsLink } from "../components/NicknameLink";
+import { getOrCreateDeviceId, savedNickname } from "../prefs";
 import type { PickemLeaderboardEntry, PickemPick, PickemStats, ScoreGame, StandingRow, Team } from "../types";
 
 interface ScoresViewProps {
@@ -40,7 +41,6 @@ export function ScoresView({
   const favoriteGame = favoriteTeam ? games.find((game) => game.away.id === favoriteTeam.id || game.home.id === favoriteTeam.id) : undefined;
   const glow = favoriteTeam ? teamColor(favoriteTeam.id, favoriteTeam.primaryColor) : "#7AA2FF";
   const [pickemOpen, setPickemOpen] = useState(false);
-  const [nickname, setNickname] = useState(() => readNickname());
   const [picksByGame, setPicksByGame] = useState<Record<number, PickemPick>>({});
   const [pickStats, setPickStats] = useState<PickemStats>({ wins: 0, losses: 0, pending: 0, winPct: 0, streak: 0 });
   const [leaderboard, setLeaderboard] = useState<PickemLeaderboardEntry[]>([]);
@@ -72,7 +72,7 @@ export function ScoresView({
     if (isLiveGame(game) || isFinalGame(game)) return;
     setPickError(null);
     const deviceId = getOrCreateDeviceId();
-    const effectiveNick = nickname.trim().length >= 2 ? nickname.trim() : "FanRD";
+    const effectiveNick = savedNickname() || "FanRD";
     try {
       const res = await submitPick({
         deviceId,
@@ -127,16 +127,7 @@ export function ScoresView({
               <strong>.{String(Math.round(pickStats.winPct * 1000)).padStart(3, "0")}</strong>
             </div>
           </div>
-          <input
-            className="comment-input"
-            value={nickname}
-            onChange={(e) => {
-              setNickname(e.target.value);
-              writeNickname(e.target.value);
-            }}
-            placeholder={l10n.commentNickname}
-            maxLength={24}
-          />
+          <NicknameSettingsLink l10n={l10n} />
           {pickError ? <p className="error" style={{ margin: 0 }}>{pickError}</p> : null}
           <div>
             <div className="group-label" style={{ marginBottom: 6 }}>{l10n.leaderboardTitle.toUpperCase()}</div>

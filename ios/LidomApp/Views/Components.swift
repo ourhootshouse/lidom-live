@@ -132,6 +132,8 @@ struct PillSegmentedControl<Option: Hashable>: View {
                 } label: {
                     Text(title(option))
                         .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 9)
                         .foregroundStyle(selected ? LidomTheme.text : LidomTheme.muted)
@@ -541,5 +543,55 @@ struct AmbientGlow: View {
             .blur(radius: 50)
             .offset(x: 90, y: -80)
             .allowsHitTesting(false)
+    }
+}
+
+/// One-tap row that sends the user to the single nickname field in Settings.
+struct NicknameSettingsLink: View {
+    @EnvironmentObject private var preferences: PreferencesStore
+    @Environment(\.dismiss) private var dismiss
+    /// Dismisses the sheet (Pick'Em) or pops the pushed screen (Game Detail) so the Settings tab is visible.
+    /// Shows the "set your nickname to comment" hint when no nickname is saved.
+    var showCommentHint: Bool = false
+
+    var body: some View {
+        Button {
+            dismiss()
+            preferences.requestNicknameSettings()
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "person.crop.circle")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Color(hex: "#F5B700"))
+                if let nickname = preferences.savedNickname {
+                    Text(L10n.nicknameDisplay(nickname))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(LidomTheme.text)
+                        .lineLimit(1)
+                    Spacer(minLength: 6)
+                    Text(L10n.editNickname)
+                        .font(.subheadline.weight(.heavy))
+                        .foregroundStyle(Color(hex: "#F5B700"))
+                } else {
+                    Text(showCommentHint ? "\(L10n.nicknameNeededToComment) \(L10n.setNicknameInSettings)" : L10n.setNicknameInSettings)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(Color(hex: "#F5B700"))
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 6)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(LidomTheme.faint)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(LidomTheme.cardAlt, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(showCommentHint && preferences.savedNickname == nil ? Color(hex: "#F5B700").opacity(0.5) : LidomTheme.hairline, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(L10n.tabSettings)
     }
 }

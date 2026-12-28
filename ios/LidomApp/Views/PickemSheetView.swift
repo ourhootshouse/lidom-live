@@ -116,19 +116,7 @@ struct PickemSheetView: View {
     }
 
     private var nicknameCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(L10n.commentNicknamePlaceholder)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(LidomTheme.muted)
-            TextField(L10n.commentNicknamePlaceholder, text: $preferences.nickname)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .padding(10)
-                .background(LidomTheme.cardAlt, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .foregroundStyle(LidomTheme.text)
-        }
-        .padding(14)
-        .lidomCard()
+        NicknameSettingsLink()
     }
 
     private var gamesSection: some View {

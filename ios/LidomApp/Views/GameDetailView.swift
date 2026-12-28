@@ -5,6 +5,7 @@ struct GameDetailView: View {
     @EnvironmentObject private var liveActivities: LiveActivityManager
     @StateObject private var model: GameDetailViewModel
     @State private var commentDraft = ""
+    @State private var needsNickname = false
     let previewGame: ScoreGame?
 
     init(gamePk: Int, api: APIClient, previewGame: ScoreGame? = nil) {
@@ -469,12 +470,7 @@ struct GameDetailView: View {
                     .buttonStyle(.plain)
                 }
 
-                TextField(L10n.commentNicknamePlaceholder, text: $preferences.nickname)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .padding(10)
-                    .background(LidomTheme.cardAlt, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .foregroundStyle(LidomTheme.text)
+                NicknameSettingsLink(showCommentHint: needsNickname)
 
                 HStack(spacing: 8) {
                     TextField(L10n.commentBodyPlaceholder, text: $commentDraft, axis: .vertical)
@@ -484,6 +480,11 @@ struct GameDetailView: View {
                         .foregroundStyle(LidomTheme.text)
 
                     Button {
+                        guard preferences.savedNickname != nil else {
+                            needsNickname = true
+                            return
+                        }
+                        needsNickname = false
                         let text = commentDraft
                         Task {
                             let ok = await model.postComment(body: text, preferences: preferences)

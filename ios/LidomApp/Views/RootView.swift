@@ -43,6 +43,9 @@ struct RootView: View {
         .onChange(of: selectedTab) { _, _ in
             AdManager.shared.maybePresentInterstitial(from: "tab_switch")
         }
+        .onChange(of: preferences.settingsNicknameRequest) { _, _ in
+            selectedTab = .settings
+        }
         .fullScreenCover(isPresented: Binding(
             get: { !preferences.hasCompletedOnboarding },
             set: { _ in }

@@ -16,26 +16,27 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             ScoresView(api: api)
-                .tabItem { Label("Scores", systemImage: "sportscourt.fill") }
+                .tabItem { Label(L10n.tabScores, systemImage: "sportscourt.fill") }
                 .tag(AppTab.scores)
                 .adBannerAboveTabBar()
             ScheduleView(api: api)
-                .tabItem { Label("Schedule", systemImage: "calendar") }
+                .tabItem { Label(L10n.tabSchedule, systemImage: "calendar") }
                 .tag(AppTab.schedule)
                 .adBannerAboveTabBar()
             StandingsView(api: api)
-                .tabItem { Label("Standings", systemImage: "chart.bar.fill") }
+                .tabItem { Label(L10n.tabStandings, systemImage: "chart.bar.fill") }
                 .tag(AppTab.standings)
                 .adBannerAboveTabBar()
             TeamsView(api: api)
-                .tabItem { Label("Teams", systemImage: "shield.fill") }
+                .tabItem { Label(L10n.tabTeams, systemImage: "shield.fill") }
                 .tag(AppTab.teams)
                 .adBannerAboveTabBar()
             SettingsView()
-                .tabItem { Label("Settings", systemImage: "gearshape.fill") }
+                .tabItem { Label(L10n.tabSettings, systemImage: "gearshape.fill") }
                 .tag(AppTab.settings)
                 .adBannerAboveTabBar()
         }
+        .id(preferences.language)
         .tint(LidomTheme.accent)
         .toolbarBackground(LidomTheme.backgroundElevated, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
@@ -46,10 +47,14 @@ struct RootView: View {
             get: { !preferences.hasCompletedOnboarding },
             set: { _ in }
         )) {
-            OnboardingView(teams: MockData.teams) { team in
+            OnboardingView(teams: MockData.teams, onSkip: {
+                preferences.skipOnboarding()
+            }) { team in
                 preferences.completeOnboarding(teamId: team.id)
             }
             .interactiveDismissDisabled()
+            .environmentObject(preferences)
+            .environment(\.locale, preferences.language.locale)
         }
     }
 }

@@ -7,9 +7,9 @@ enum APIError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidURL: return "The backend URL is invalid."
-        case .badStatus(let code): return "Server returned HTTP \(code)."
-        case .decoding(let error): return "Could not decode response: \(error.localizedDescription)"
+        case .invalidURL: return L10n.invalidBackendURL
+        case .badStatus(let code): return L10n.serverReturnedHTTP(code)
+        case .decoding(let error): return L10n.couldNotDecode(error.localizedDescription)
         }
     }
 }

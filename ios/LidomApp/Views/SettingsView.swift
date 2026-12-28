@@ -10,11 +10,12 @@ struct SettingsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Settings")
+                    Text(L10n.tabSettings)
                         .font(.largeTitle.weight(.heavy))
                         .foregroundStyle(LidomTheme.text)
                         .padding(.top, 8)
 
+                    languageCard
                     favoriteCard
                     alertsCard
                     liveActivitiesCard
@@ -33,12 +34,26 @@ struct SettingsView: View {
                     showTeamPicker = false
                     Task { await push.syncRegistration() }
                 }
+                .environmentObject(preferences)
+                .environment(\.locale, preferences.language.locale)
             }
             .task { await push.refreshStatus() }
             .onChange(of: preferences.alertGameStart) { _, _ in Task { await push.syncRegistration() } }
             .onChange(of: preferences.alertScoreChanges) { _, _ in Task { await push.syncRegistration() } }
             .onChange(of: preferences.alertFinalScore) { _, _ in Task { await push.syncRegistration() } }
         }
+    }
+
+    private var languageCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L10n.languageTitle)
+                .font(.headline)
+                .foregroundStyle(LidomTheme.text)
+            LanguageSwitcher()
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .lidomCard()
     }
 
     private var favoriteCard: some View {
@@ -49,7 +64,7 @@ struct SettingsView: View {
                 if let team = preferences.favoriteTeam {
                     TeamCrest(abbreviation: team.abbreviation, teamId: team.id, colorHex: team.primaryColor, size: 48)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Favorite team")
+                        Text(L10n.favoriteTeam)
                             .font(.caption.weight(.bold))
                             .foregroundStyle(LidomTheme.muted)
                         Text(team.name)
@@ -60,10 +75,10 @@ struct SettingsView: View {
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Favorite team")
+                        Text(L10n.favoriteTeam)
                             .font(.caption.weight(.bold))
                             .foregroundStyle(LidomTheme.muted)
-                        Text("Choose a team")
+                        Text(L10n.chooseATeam)
                             .font(.headline)
                             .foregroundStyle(LidomTheme.text)
                     }
@@ -80,25 +95,25 @@ struct SettingsView: View {
 
     private var alertsCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Push alerts")
+            Text(L10n.notifications)
                 .font(.headline)
                 .foregroundStyle(LidomTheme.text)
-            toggleRow("Game start", isOn: $preferences.alertGameStart)
-            toggleRow("Score changes", isOn: $preferences.alertScoreChanges)
-            toggleRow("Final score", isOn: $preferences.alertFinalScore)
+            toggleRow(L10n.gameStart, isOn: $preferences.alertGameStart)
+            toggleRow(L10n.scoreChanges, isOn: $preferences.alertScoreChanges)
+            toggleRow(L10n.finalScore, isOn: $preferences.alertFinalScore)
             HStack {
-                Text("Permission")
+                Text(L10n.permission)
                     .foregroundStyle(LidomTheme.text)
                 Spacer()
                 Text(push.statusLabel)
                     .foregroundStyle(LidomTheme.muted)
             }
             .font(.subheadline)
-            Button("Request push permission") {
+            Button(L10n.requestPushPermission) {
                 Task { await push.requestAuthorizationAndRegister() }
             }
             .font(.subheadline.weight(.semibold))
-            Button("Sync alert preferences") {
+            Button(L10n.syncAlertPreferences) {
                 Task { await push.syncRegistration() }
             }
             .font(.subheadline.weight(.semibold))
@@ -109,10 +124,10 @@ struct SettingsView: View {
 
     private var liveActivitiesCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Live Activities", systemImage: "platter.filled.top.iphone")
+            Label(L10n.liveActivities, systemImage: "platter.filled.top.iphone")
                 .font(.headline)
                 .foregroundStyle(LidomTheme.text)
-            Text("Pin a live game from Scores or Game Detail to follow the inning, bases, and score on the Lock Screen and Dynamic Island.")
+            Text(L10n.liveActivitiesMessage)
                 .font(.subheadline)
                 .foregroundStyle(LidomTheme.muted)
         }
@@ -123,21 +138,21 @@ struct SettingsView: View {
 
     private var adsCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Ads")
+            Text(L10n.ads)
                 .font(.headline)
                 .foregroundStyle(LidomTheme.text)
             HStack {
-                Text("Mode")
+                Text(L10n.adsMode)
                     .foregroundStyle(LidomTheme.text)
                 Spacer()
                 Text(ads.modeLabel)
                     .foregroundStyle(LidomTheme.muted)
             }
             .font(.subheadline)
-            Text("Banner ads stay docked above the tab bar. Pop-up ads appear after a few natural navigation actions, with a short cooldown between shows.")
+            Text(L10n.adsMessage)
                 .font(.footnote)
                 .foregroundStyle(LidomTheme.muted)
-            Button("Preview Pop-Up Ad") {
+            Button(L10n.previewPopUpAd) {
                 ads.presentInterstitialNow()
             }
             .font(.subheadline.weight(.semibold))
@@ -154,17 +169,17 @@ struct SettingsView: View {
 
     private var developerCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Developer")
+            Text(L10n.developer)
                 .font(.headline)
                 .foregroundStyle(LidomTheme.text)
-            TextField("Worker URL", text: $preferences.backendURL)
+            TextField(L10n.workerURL, text: $preferences.backendURL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .padding(12)
                 .background(LidomTheme.cardAlt, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            Toggle("Use mock preview data", isOn: $preferences.useMockData)
+            Toggle(L10n.useMockPreviewData, isOn: $preferences.useMockData)
                 .tint(LidomTheme.accent)
-            Text("The production API is \(AppConfig.defaultBackendURL).")
+            Text(L10n.productionAPI(AppConfig.defaultBackendURL))
                 .font(.footnote)
                 .foregroundStyle(LidomTheme.muted)
         }

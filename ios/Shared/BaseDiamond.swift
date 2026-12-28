@@ -30,7 +30,7 @@ struct BaseDiamondView: View {
                             .frame(width: max(4, size * 0.28), height: max(4, size * 0.28))
                     }
                 }
-                .accessibilityLabel("\(outs) outs")
+                .accessibilityLabel(L10n.outsCount(outs))
             }
         }
         .accessibilityElement(children: .combine)
@@ -50,12 +50,12 @@ struct BaseDiamondView: View {
 
     private var accessibilityText: String {
         var bases: [String] = []
-        if onFirst { bases.append("first") }
-        if onSecond { bases.append("second") }
-        if onThird { bases.append("third") }
-        let runners = bases.isEmpty ? "bases empty" : "runners on \(bases.joined(separator: ", "))"
+        if onFirst { bases.append(L10n.firstBase) }
+        if onSecond { bases.append(L10n.secondBase) }
+        if onThird { bases.append(L10n.thirdBase) }
+        let runners = bases.isEmpty ? L10n.basesEmpty : L10n.runnersOn(bases)
         if let outs {
-            return "\(runners), \(outs) outs"
+            return "\(runners), \(L10n.outsCount(outs))"
         }
         return runners
     }

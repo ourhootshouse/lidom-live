@@ -3,10 +3,17 @@ import Foundation
 @MainActor
 final class GameDetailViewModel: ObservableObject {
     enum Tab: String, CaseIterable, Identifiable, Hashable {
-        case boxScore = "Box Score"
-        case plays = "Play-by-Play"
-        case matchup = "Matchup"
+        case boxScore
+        case plays
+        case matchup
         var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .boxScore: return L10n.boxScore
+            case .plays: return L10n.playByPlay
+            case .matchup: return L10n.info
+            }
+        }
     }
 
     @Published var detail: GameDetail?

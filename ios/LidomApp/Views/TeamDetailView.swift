@@ -22,7 +22,7 @@ struct TeamDetailView: View {
                 PillSegmentedControl(
                     options: TeamDetailViewModel.Tab.allCases,
                     selection: $model.tab,
-                    title: { $0.rawValue }
+                    title: { $0.title }
                 )
 
                 switch model.tab {
@@ -100,7 +100,7 @@ struct TeamDetailView: View {
 
     private var rosterSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TextField("Search players", text: $rosterModel.query)
+            TextField(L10n.searchPlayers, text: $rosterModel.query)
                 .textInputAutocapitalization(.words)
                 .padding(12)
                 .background(LidomTheme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -112,7 +112,7 @@ struct TeamDetailView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(RostersViewModel.PositionFilter.allCases) { filter in
-                        FilterPill(title: filter.rawValue, selected: rosterModel.positionFilter == filter) {
+                        FilterPill(title: filter.title, selected: rosterModel.positionFilter == filter) {
                             rosterModel.positionFilter = filter
                         }
                     }
@@ -127,7 +127,7 @@ struct TeamDetailView: View {
 
             ForEach(rosterModel.filteredGroups, id: \.name) { group in
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(group.name.uppercased())
+                    Text(L10n.rosterGroup(group.name).uppercased())
                         .font(.caption.weight(.heavy))
                         .tracking(0.6)
                         .foregroundStyle(LidomTheme.muted)
@@ -140,8 +140,8 @@ struct TeamDetailView: View {
             if rosterModel.filteredPlayers.isEmpty && !rosterModel.isLoading {
                 EmptyStateCard(
                     icon: "person.crop.circle.badge.questionmark",
-                    title: "No players in this filter",
-                    message: "Try another position group to see the rest of the roster."
+                    title: L10n.noPlayersInFilter,
+                    message: L10n.noPlayersInFilterMessage
                 )
             }
         }
@@ -172,9 +172,9 @@ struct TeamDetailView: View {
     }
 
     private func playerMeta(_ player: RosterPlayer) -> String {
-        var parts = [player.positionName]
+        var parts = [L10n.positionName(player.positionName)]
         if let status = player.status, !status.isEmpty {
-            parts.append(status)
+            parts.append(L10n.playerStatus(status))
         }
         return parts.joined(separator: " · ")
     }
@@ -187,7 +187,7 @@ struct TeamDetailView: View {
             }
 
             if !model.upcomingGames.isEmpty {
-                Text("UPCOMING")
+                Text(L10n.upcoming)
                     .font(.caption.weight(.heavy))
                     .tracking(0.6)
                     .foregroundStyle(LidomTheme.muted)
@@ -200,7 +200,7 @@ struct TeamDetailView: View {
             }
 
             if !model.recentGames.isEmpty {
-                Text("RECENT")
+                Text(L10n.recent)
                     .font(.caption.weight(.heavy))
                     .tracking(0.6)
                     .foregroundStyle(LidomTheme.muted)
@@ -215,8 +215,8 @@ struct TeamDetailView: View {
             if model.games.isEmpty && !model.isLoading {
                 EmptyStateCard(
                     icon: "calendar",
-                    title: "No games in this window",
-                    message: "Check back when the next series is posted."
+                    title: L10n.noGamesInWindow,
+                    message: L10n.noGamesInWindowSeriesMessage
                 )
             }
         }

@@ -101,7 +101,7 @@ struct LockScreenLiveActivityView: View {
                     .tracking(0.8)
                     .foregroundStyle(.white.opacity(0.7))
                 Spacer()
-                Text(context.state.status.uppercased())
+                Text(L10n.liveActivityStatus(context.state.status))
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(.white.opacity(0.8))
                     .padding(.horizontal, 8)
@@ -118,6 +118,9 @@ struct LockScreenLiveActivityView: View {
                 VStack(spacing: 6) {
                     Text("\(context.state.isTopInning ? "▲" : "▼") \(context.state.inning)")
                         .font(.headline.monospacedDigit().weight(.heavy))
+                    Text(context.state.isTopInning ? L10n.top.uppercased() : L10n.bot.uppercased())
+                        .font(.caption2.weight(.heavy))
+                        .foregroundStyle(.white.opacity(0.75))
                     BaseDiamondView(
                         onFirst: context.state.onFirst,
                         onSecond: context.state.onSecond,
@@ -127,6 +130,9 @@ struct LockScreenLiveActivityView: View {
                         filled: Color(hex: "#F5B700"),
                         empty: Color.white.opacity(0.28)
                     )
+                    Text("\(L10n.outs) \(context.state.outs)")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.75))
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)

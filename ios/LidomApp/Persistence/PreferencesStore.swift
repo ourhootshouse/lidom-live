@@ -27,6 +27,10 @@ final class PreferencesStore: ObservableObject {
     @Published var deviceToken: String? {
         didSet { persist() }
     }
+    @Published var language: AppLanguage {
+        willSet { defaults.set(newValue.rawValue, forKey: PreferenceKey.language) }
+        didSet { persist() }
+    }
 
     private let defaults = AppGroup.defaults
 
@@ -40,6 +44,11 @@ final class PreferencesStore: ObservableObject {
         alertScoreChanges = defaults.object(forKey: PreferenceKey.alertScoreChanges) as? Bool ?? true
         alertFinalScore = defaults.object(forKey: PreferenceKey.alertFinalScore) as? Bool ?? true
         deviceToken = defaults.string(forKey: PreferenceKey.deviceToken)
+        let storedLanguage = defaults.string(forKey: PreferenceKey.language)
+        language = AppLanguage(rawValue: storedLanguage ?? "") ?? .spanish
+        if storedLanguage == nil {
+            defaults.set(language.rawValue, forKey: PreferenceKey.language)
+        }
     }
 
     var favoriteTeam: Team? {
@@ -49,6 +58,10 @@ final class PreferencesStore: ObservableObject {
 
     func completeOnboarding(teamId: Int) {
         favoriteTeamId = teamId
+        hasCompletedOnboarding = true
+    }
+
+    func skipOnboarding() {
         hasCompletedOnboarding = true
     }
 
@@ -62,6 +75,7 @@ final class PreferencesStore: ObservableObject {
         defaults.set(alertGameStart, forKey: PreferenceKey.alertGameStart)
         defaults.set(alertScoreChanges, forKey: PreferenceKey.alertScoreChanges)
         defaults.set(alertFinalScore, forKey: PreferenceKey.alertFinalScore)
+        defaults.set(language.rawValue, forKey: PreferenceKey.language)
         if let deviceToken {
             defaults.set(deviceToken, forKey: PreferenceKey.deviceToken)
         }

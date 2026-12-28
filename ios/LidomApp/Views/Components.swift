@@ -1,10 +1,49 @@
 import SwiftUI
 
+struct LanguageSwitcher: View {
+    @EnvironmentObject private var preferences: PreferencesStore
+    var compact: Bool = false
+
+    var body: some View {
+        HStack(spacing: compact ? 0 : 4) {
+            ForEach(AppLanguage.allCases) { language in
+                languageButton(language)
+            }
+        }
+        .padding(compact ? 3 : 4)
+        .background(LidomTheme.cardAlt, in: Capsule())
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L10n.languageTitle)
+    }
+
+    private func languageButton(_ language: AppLanguage) -> some View {
+        let selected = preferences.language == language
+        let title = compact ? language.rawValue.uppercased() : language.displayName
+        return Button {
+            preferences.language = language
+        } label: {
+            Text(title)
+                .font(compact ? .caption.weight(.heavy) : .subheadline.weight(.semibold))
+                .padding(.horizontal, compact ? 10 : 12)
+                .padding(.vertical, compact ? 6 : 9)
+                .frame(maxWidth: compact ? nil : .infinity)
+                .foregroundStyle(selected ? LidomTheme.text : LidomTheme.muted)
+                .background(Capsule().fill(selected ? LidomTheme.card : Color.clear))
+                .overlay(
+                    Capsule().stroke(selected ? LidomTheme.hairline : Color.clear, lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : AccessibilityTraits())
+        .accessibilityLabel(language.displayName)
+    }
+}
+
 struct LiveStatusPill: View {
     var body: some View {
         HStack(spacing: 6) {
             LivePulseDot()
-            Text("LIVE")
+            Text(L10n.live)
                 .font(.caption2.weight(.heavy))
                 .tracking(0.8)
         }
@@ -12,7 +51,7 @@ struct LiveStatusPill: View {
         .padding(.horizontal, 9)
         .padding(.vertical, 5)
         .background(LidomTheme.live, in: Capsule())
-        .accessibilityLabel("Live")
+        .accessibilityLabel(L10n.liveAccessibility)
     }
 }
 
@@ -40,7 +79,7 @@ struct LivePulseDot: View {
 
 struct FinalStatusPill: View {
     var body: some View {
-        Text("FINAL")
+        Text(L10n.final)
             .font(.caption2.weight(.heavy))
             .tracking(0.7)
             .foregroundStyle(LidomTheme.muted)
@@ -234,7 +273,7 @@ struct DateStripView: View {
                 Button {
                     jumpToToday()
                 } label: {
-                    Text("Today")
+                    Text(L10n.todayShort)
                         .font(.caption.weight(.bold))
                         .foregroundStyle(LidomTheme.text)
                         .padding(.horizontal, 10)
@@ -243,7 +282,7 @@ struct DateStripView: View {
                         .overlay(Capsule().stroke(LidomTheme.hairline, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Jump to Today")
+                .accessibilityLabel(L10n.jumpToToday)
             }
 
             Button {
@@ -257,7 +296,7 @@ struct DateStripView: View {
                     .overlay(Circle().stroke(LidomTheme.hairline, lineWidth: 1))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Open calendar")
+            .accessibilityLabel(L10n.pickADate)
         }
         .sheet(isPresented: $showCalendar) {
             DateCalendarSheet(selectedDate: $selectedDate)
@@ -290,7 +329,7 @@ struct DateStripView: View {
             }
         } label: {
             VStack(spacing: 3) {
-                Text(isToday ? "TODAY" : weekdayLabel(date))
+                Text(isToday ? L10n.today : weekdayLabel(date))
                     .font(.caption2.weight(.bold))
                     .tracking(0.4)
                     .lineLimit(1)
@@ -319,12 +358,7 @@ struct DateStripView: View {
     }
 
     private func weekdayLabel(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = DateFormatting.astCalendar
-        formatter.timeZone = DateFormatting.astTimeZone
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "EEE"
-        return formatter.string(from: date).uppercased()
+        L10n.weekdayAbbreviation(for: date, calendar: DateFormatting.astCalendar)
     }
 
     private func dayLabel(_ date: Date) -> String {
@@ -352,10 +386,11 @@ struct DateStripView: View {
         let formatter = DateFormatter()
         formatter.calendar = DateFormatting.astCalendar
         formatter.timeZone = DateFormatting.astTimeZone
+        formatter.locale = L10n.language.locale
         formatter.dateStyle = .full
         var label = formatter.string(from: date)
-        if isToday { label = "Today, \(label)" }
-        if selected { label += ", selected" }
+        if isToday { label = L10n.todayAccessibility(label) }
+        if selected { label += ", \(L10n.selected)" }
         return label
     }
 }
@@ -368,7 +403,7 @@ struct DateCalendarSheet: View {
         NavigationStack {
             VStack(spacing: 18) {
                 DatePicker(
-                    "Select a date",
+                    L10n.pickADate,
                     selection: Binding(
                         get: { selectedDate },
                         set: { selectedDate = DateFormatting.astCalendar.startOfDay(for: $0) }
@@ -379,6 +414,7 @@ struct DateCalendarSheet: View {
                 .labelsHidden()
                 .environment(\.calendar, DateFormatting.astCalendar)
                 .environment(\.timeZone, DateFormatting.astTimeZone)
+                .environment(\.locale, L10n.language.locale)
                 .tint(LidomTheme.accent)
                 .padding(.horizontal, 8)
 
@@ -386,7 +422,7 @@ struct DateCalendarSheet: View {
                     selectedDate = DateFormatting.astCalendar.startOfDay(for: Date())
                     dismiss()
                 } label: {
-                    Text("Jump to Today")
+                    Text(L10n.jumpToToday)
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
@@ -401,7 +437,7 @@ struct DateCalendarSheet: View {
             .padding(.top, 8)
             .padding(.bottom, 24)
             .lidomScreenBackground()
-            .navigationTitle("Calendar")
+            .navigationTitle(L10n.calendar)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -414,7 +450,7 @@ struct DateCalendarSheet: View {
                             .frame(width: 32, height: 32)
                             .background(LidomTheme.cardAlt, in: Circle())
                     }
-                    .accessibilityLabel("Close")
+                    .accessibilityLabel(L10n.close)
                 }
             }
         }
@@ -446,7 +482,16 @@ struct CountDots: View {
                 }
             }
         }
-        .accessibilityLabel("\(label) \(filled)")
+        .accessibilityLabel("\(countAccessibilityLabel) \(filled)")
+    }
+
+    private var countAccessibilityLabel: String {
+        switch label {
+        case "B": return L10n.balls
+        case "S": return L10n.strikes
+        case "O": return L10n.outs
+        default: return label
+        }
     }
 }
 

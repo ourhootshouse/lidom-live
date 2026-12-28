@@ -1,0 +1,306 @@
+import type { Language } from "./types";
+
+function weekdayIndex(isoDay: string): number {
+  const [year, month, day] = isoDay.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+}
+
+export function localeFor(language: Language): string {
+  return language === "en" ? "en-US" : "es-DO";
+}
+
+export function pick(language: Language, spanish: string, english: string): string {
+  return language === "en" ? english : spanish;
+}
+
+export function createL10n(language: Language) {
+  const t = (spanish: string, english: string) => pick(language, spanish, english);
+
+  return {
+    language,
+    locale: localeFor(language),
+    tabScores: t("Marcadores", "Scores"),
+    tabStandings: t("Posiciones", "Standings"),
+    tabTeams: t("Equipos", "Teams"),
+    tabSchedule: t("Calendario", "Schedule"),
+    tabSettings: t("Ajustes", "Settings"),
+    scoresSubtitle: t("Marcadores LIDOM en vivo", "LIDOM scores, live"),
+    yourTeam: t("TU EQUIPO", "YOUR TEAM"),
+    today: t("HOY", "TODAY"),
+    todayShort: t("Hoy", "Today"),
+    jumpToToday: t("Ir a hoy", "Jump to Today"),
+    pickADate: t("Elegir fecha", "Pick a Date"),
+    live: t("EN VIVO", "LIVE"),
+    liveAccessibility: t("En vivo", "Live"),
+    final: "FINAL",
+    noGamesScheduled: t("No hay juegos programados", "No games scheduled"),
+    noGamesScheduledMessage: t(
+      "LIDOM no juega en esta fecha. Desliza la tira de fechas para encontrar la próxima jornada.",
+      "LIDOM is off on this date. Swipe the date strip to find the next slate.",
+    ),
+    teamFallback: t("Equipo", "Team"),
+    close: t("Cerrar", "Close"),
+    selected: t("seleccionado", "selected"),
+    calendar: t("Calendario", "Calendar"),
+    favoriteTeam: t("Equipo Favorito", "Favorite Team"),
+    chooseYourTeam: t("Elige tu equipo", "Choose Your Team"),
+    chooseATeam: t("Elige un equipo", "Choose a team"),
+    continueTitle: t("Continuar", "Continue"),
+    skip: t("Omitir", "Skip"),
+    onboardingMessage: t(
+      "Fijaremos su marcador en vivo, calendario y alertas en la parte superior de la app.",
+      "We’ll pin their live score, schedule, and alerts to the top of the app.",
+    ),
+    continueWith: (teamName: string) => t(`Continuar con ${teamName}`, `Continue with ${teamName}`),
+    boxScore: "Box Score",
+    playByPlay: t("Jugada a Jugada", "Play-by-Play"),
+    info: t("Resumen", "Info"),
+    batting: t("Bateo", "Batting"),
+    pitching: t("Pitcheo", "Pitching"),
+    top: t("Alta", "Top"),
+    bot: t("Baja", "Bot"),
+    innings: t("Entradas", "Innings"),
+    balls: t("Bolas", "Balls"),
+    strikes: "Strikes",
+    outs: "Outs",
+    game: t("Juego", "Game"),
+    linescore: t("Pizarra", "Linescore"),
+    linescorePending: t("Pizarra pendiente", "Linescore pending"),
+    linescorePendingMessage: t(
+      "El box score se llena después del primer lanzamiento.",
+      "The box score fills in after first pitch.",
+    ),
+    playerStatsPending: t("Estadísticas pendientes", "Player stats pending"),
+    playerStatsPendingMessage: t(
+      "Las tablas de bateo y pitcheo aparecen cuando se publica el box score.",
+      "Batting and pitching tables appear once the box score is posted.",
+    ),
+    totals: t("Totales", "Totals"),
+    noPlaysYet: t("Aún no hay jugadas", "No plays yet"),
+    noPlaysYetMessage: t(
+      "La jugada a jugada aparece después del primer lanzamiento.",
+      "Play-by-play appears after first pitch.",
+    ),
+    scorePlay: t("CARRERA", "SCORE"),
+    status: t("Estado", "Status"),
+    type: t("Tipo", "Type"),
+    date: t("Fecha", "Date"),
+    firstPitch: t("Primer lanzamiento", "First pitch"),
+    venue: t("Estadio", "Venue"),
+    probablePitchers: t("Lanzadores probables", "Probable pitchers"),
+    lastPlay: t("Última jugada", "Last play"),
+    tbd: t("Por definir", "TBD"),
+    inning: t("ENTRADA", "INNING"),
+    runsAbbr: t("C", "R"),
+    hitsAbbr: "H",
+    errorsAbbr: "E",
+    vsPitcher: (name: string) => `vs ${name}`,
+    inningHalf: (isTop: boolean, inning: number) =>
+      `${(isTop ? t("Alta", "Top") : t("Baja", "Bot")).toUpperCase()} ${inning}`,
+    regularSeason: t("Temporada Regular", "Regular Season"),
+    roundRobin: "Round Robin",
+    playoffCut: t("Clasifican", "Playoff Cut"),
+    winsAbbr: t("G", "W"),
+    lossesAbbr: t("P", "L"),
+    pctAbbr: "PCT",
+    gamesBackAbbr: t("JD", "GB"),
+    lastTenAbbr: "L10",
+    streakAbbr: t("RACHA", "STRK"),
+    diffAbbr: t("DIF", "DIFF"),
+    teamHeader: t("EQUIPO", "TEAM"),
+    playoffLine: t("LÍNEA DE CLASIFICACIÓN", "PLAYOFF LINE"),
+    finalLine: t("LÍNEA FINAL", "FINAL LINE"),
+    roundRobinNotStarted: t("Round Robin no ha comenzado", "Round Robin not started"),
+    roundRobinNotStartedMessage: t(
+      "Las posiciones del Round Robin aparecen cuando comienza la serie.",
+      "Round Robin standings appear once the series begins.",
+    ),
+    noStandingsYet: t("Aún no hay posiciones", "No standings yet"),
+    noStandingsYetMessage: t(
+      "Las posiciones aparecerán cuando comience la temporada.",
+      "Standings will show up when the season is underway.",
+    ),
+    diffText: (value: number) => `${value > 0 ? `+${value}` : `${value}`} ${t("DIF", "DIFF")}`,
+    localizedStreak: (raw: string) => {
+      if (language !== "es") return raw;
+      if (raw.startsWith("W")) return `G${raw.slice(1)}`;
+      if (raw.startsWith("L")) return `P${raw.slice(1)}`;
+      return raw;
+    },
+    roster: "Roster",
+    schedule: t("Calendario", "Schedule"),
+    all: t("Todos", "All"),
+    pitchers: t("Lanzadores", "Pitchers"),
+    catchers: t("Receptores", "Catchers"),
+    infield: "Infield",
+    outfield: "Outfield",
+    teamsSubtitle: t("Rosters, récords y calendarios de los equipos", "Rosters, records, and club schedules"),
+    searchPlayers: t("Buscar jugadores", "Search players"),
+    noPlayersInFilter: t("No hay jugadores en este filtro", "No players in this filter"),
+    noPlayersInFilterMessage: t(
+      "Prueba otro grupo de posiciones para ver el resto del roster.",
+      "Try another position group to see the rest of the roster.",
+    ),
+    upcoming: t("PRÓXIMOS", "UPCOMING"),
+    recent: t("RECIENTES", "RECENT"),
+    noGamesInWindow: t("No hay juegos en este período", "No games in this window"),
+    noGamesInWindowTeamMessage: t(
+      "Tu equipo favorito no tiene juegos en las próximas semanas.",
+      "Your favorite team has no games in the next few weeks.",
+    ),
+    noGamesInWindowLeagueMessage: t(
+      "La jornada de LIDOM está vacía en este período.",
+      "The LIDOM slate is empty for this window.",
+    ),
+    noGamesInWindowSeriesMessage: t(
+      "Vuelve cuando se publique la próxima serie.",
+      "Check back when the next series is posted.",
+    ),
+    myTeam: t("Mi Equipo", "My Team"),
+    allTeams: t("Todos los Equipos", "All Teams"),
+    languageTitle: t("Idioma", "Language"),
+    appInfo: t("Acerca de", "About"),
+    appInfoMessage: t(
+      "Pelota Invernal muestra marcadores, calendario, posiciones y rosters de LIDOM con datos públicos de la API.",
+      "Pelota Invernal shows LIDOM scores, schedule, standings, and rosters from the public API.",
+    ),
+    dataSource: t("Fuente de datos", "Data source"),
+    invalidBackendURL: t("La URL del backend no es válida.", "The backend URL is invalid."),
+    serverReturnedHTTP: (code: number) => t(`El servidor respondió HTTP ${code}.`, `Server returned HTTP ${code}.`),
+    couldNotDecode: (detail: string) => t(`No se pudo leer la respuesta: ${detail}`, `Could not decode response: ${detail}`),
+    loadError: t("No se pudieron cargar los datos.", "Could not load data."),
+    startsInDays: (days: number) =>
+      days === 1 ? t("Comienza en 1 día", "Starts in 1 day") : t(`Comienza en ${days} días`, `Starts in ${days} days`),
+    startsInHoursMinutes: (hours: number, minutes: number) =>
+      t(`Comienza en ${hours}h ${minutes}m`, `Starts in ${hours}h ${minutes}m`),
+    startsInMinutes: (minutes: number) => t(`Comienza en ${minutes}m`, `Starts in ${minutes}m`),
+    weekdayAbbreviation: (isoDay: string) => {
+      const weekday = weekdayIndex(isoDay);
+      if (language === "es") {
+        return ["DOM", "LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB"][weekday] ?? "DOM";
+      }
+      return ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][weekday] ?? "SUN";
+    },
+    gameTypeLabel: (raw: string) => {
+      switch (raw) {
+        case "Regular":
+        case "Regular Season":
+          return t("Regular", "Regular");
+        case "Round Robin":
+          return "Round Robin";
+        case "Finals":
+          return t("Finales", "Finals");
+        case "All-Star":
+          return t("Estrellas", "All-Star");
+        case "Game":
+          return t("Juego", "Game");
+        default:
+          return raw;
+      }
+    },
+    detailedState: (raw: string) => {
+      switch (raw.toLowerCase()) {
+        case "in progress":
+        case "live":
+          return t("En juego", "In Progress");
+        case "scheduled":
+        case "pre-game":
+        case "preview":
+          return t("Programado", "Scheduled");
+        case "final":
+        case "game over":
+        case "completed early":
+          return t("Final", "Final");
+        case "warmup":
+          return t("Calentamiento", "Warmup");
+        case "delayed":
+        case "delayed start":
+          return t("Retrasado", "Delayed");
+        case "postponed":
+          return t("Pospuesto", "Postponed");
+        case "cancelled":
+        case "canceled":
+          return t("Cancelado", "Cancelled");
+        case "suspended":
+          return t("Suspendido", "Suspended");
+        default:
+          return raw;
+      }
+    },
+    rosterGroup: (raw: string) => {
+      switch (raw) {
+        case "Pitchers":
+          return t("Lanzadores", "Pitchers");
+        case "Catchers":
+          return t("Receptores", "Catchers");
+        case "Infielders":
+          return "Infield";
+        case "Outfielders":
+          return "Outfield";
+        case "Other":
+          return t("Otros", "Other");
+        default:
+          return raw;
+      }
+    },
+    positionName: (raw: string) => {
+      switch (raw.toLowerCase()) {
+        case "pitcher":
+          return t("Lanzador", "Pitcher");
+        case "catcher":
+          return t("Receptor", "Catcher");
+        case "first base":
+        case "first baseman":
+          return t("Primera base", "First Base");
+        case "second base":
+        case "second baseman":
+          return t("Segunda base", "Second Base");
+        case "third base":
+        case "third baseman":
+          return t("Tercera base", "Third Base");
+        case "shortstop":
+          return t("Campocorto", "Shortstop");
+        case "left field":
+        case "left fielder":
+          return t("Jardín izquierdo", "Left Field");
+        case "center field":
+        case "center fielder":
+          return t("Jardín central", "Center Field");
+        case "right field":
+        case "right fielder":
+          return t("Jardín derecho", "Right Field");
+        case "outfielder":
+        case "outfield":
+          return t("Jardinero", "Outfielder");
+        case "infielder":
+        case "infield":
+          return t("Cuadro", "Infielder");
+        case "designated hitter":
+          return t("Bateador designado", "Designated Hitter");
+        default:
+          return raw;
+      }
+    },
+    playerStatus: (raw: string) => {
+      switch (raw.toLowerCase()) {
+        case "active":
+          return t("Activo", "Active");
+        case "inactive":
+          return t("Inactivo", "Inactive");
+        default:
+          return raw;
+      }
+    },
+    outsCount: (count: number) => `${count} outs`,
+    basesEmpty: t("bases vacías", "bases empty"),
+    runnersOn: (bases: string[]) => t(`corredores en ${bases.join(", ")}`, `runners on ${bases.join(", ")}`),
+    firstBase: t("primera", "first"),
+    secondBase: t("segunda", "second"),
+    thirdBase: t("tercera", "third"),
+    todayAccessibility: (dateLabel: string) => t(`Hoy, ${dateLabel}`, `Today, ${dateLabel}`),
+    back: t("Atrás", "Back"),
+    refresh: t("Actualizar", "Refresh"),
+  };
+}
+
+export type L10n = ReturnType<typeof createL10n>;

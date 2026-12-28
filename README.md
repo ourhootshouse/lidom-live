@@ -10,9 +10,11 @@ The Worker normalizes the public MLB Stats API (`sportId=17`, `leagueId=131`) in
 | --- | --- |
 | `worker/` | Cloudflare Worker (TypeScript, D1, Cron Trigger, Vitest) |
 | `ios/` | SwiftUI iOS 17+ app + WidgetKit Live Activities extension (XcodeGen) |
+| `web/` | Pelota Invernal Vite + React web app |
+| `docs/` | GitHub Pages build of the web app |
 | `.github/workflows/ci.yml` | Worker tests + iOS simulator build |
 
-This is a native iOS client. There is no web app.
+The web app is published at [https://ourhootshouse.github.io/lidom-live/](https://ourhootshouse.github.io/lidom-live/).
 
 ## Data source
 
@@ -124,6 +126,17 @@ On a device:
 2. Upload to App Store Connect.
 3. Point the production build at the deployed Worker URL.
 4. Use production APNs (`sandbox: false`) for TestFlight / App Store devices.
+
+## Web app
+
+```bash
+cd web
+npm install
+npm run dev
+npm run build
+```
+
+`npm run build` writes the production site to `docs/` for GitHub Pages. The client reads live data from `https://lidom-api.ourhootshouse.workers.dev`.
 
 ## CI
 

@@ -416,6 +416,8 @@ export function snapshotFromScoreGame(game: ScoreGame, lastPlay: string | null =
     inning: game.linescore?.currentInning ?? null,
     isTopInning: game.linescore?.isTopInning ?? null,
     outs: game.linescore?.outs ?? null,
+    balls: game.linescore?.balls ?? null,
+    strikes: game.linescore?.strikes ?? null,
     onFirst: game.linescore?.onFirst ?? false,
     onSecond: game.linescore?.onSecond ?? false,
     onThird: game.linescore?.onThird ?? false,

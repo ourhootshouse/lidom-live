@@ -5,6 +5,8 @@ const KEYS = {
   language: "pelota.language",
   favoriteTeamId: "pelota.favoriteTeamId",
   onboarding: "pelota.hasCompletedOnboarding",
+  nickname: "pelota.nickname",
+  deviceId: "pelota.deviceId",
 } as const;
 
 export function readLanguage(): Language {
@@ -39,4 +41,23 @@ export function readOnboardingComplete(): boolean {
 
 export function writeOnboardingComplete(complete: boolean): void {
   localStorage.setItem(KEYS.onboarding, complete ? "1" : "0");
+}
+
+export function readNickname(): string {
+  return localStorage.getItem(KEYS.nickname) ?? "";
+}
+
+export function writeNickname(nickname: string): void {
+  localStorage.setItem(KEYS.nickname, nickname);
+}
+
+export function getOrCreateDeviceId(): string {
+  const existing = localStorage.getItem(KEYS.deviceId);
+  if (existing && existing.length >= 8) return existing;
+  const generated =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID().replace(/-/g, "")
+      : `web_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  localStorage.setItem(KEYS.deviceId, generated);
+  return generated;
 }

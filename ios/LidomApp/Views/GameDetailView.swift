@@ -4,6 +4,7 @@ struct GameDetailView: View {
     @EnvironmentObject private var preferences: PreferencesStore
     @EnvironmentObject private var liveActivities: LiveActivityManager
     @StateObject private var model: GameDetailViewModel
+    @State private var commentDraft = ""
     let previewGame: ScoreGame?
 
     init(gamePk: Int, api: APIClient, previewGame: ScoreGame? = nil) {
@@ -28,6 +29,8 @@ struct GameDetailView: View {
                         boxScore(detail)
                     case .plays:
                         plays(detail)
+                    case .comments:
+                        commentsSection(detail)
                     case .matchup:
                         matchup(detail)
                     }
@@ -57,11 +60,19 @@ struct GameDetailView: View {
         .task {
             AdManager.shared.maybePresentInterstitial(from: "game_detail")
             await model.load(preferences: preferences)
+            if let detail = model.detail, liveActivities.isPinned(gamePk: detail.gamePk) {
+                await liveActivities.updateLocally(detail: detail)
+            }
         }
         .onDisappear {
             AdManager.shared.suppressRootBanner = false
         }
-        .refreshable { await model.load(preferences: preferences) }
+        .refreshable {
+            await model.load(preferences: preferences)
+            if let detail = model.detail, liveActivities.isPinned(gamePk: detail.gamePk) {
+                await liveActivities.updateLocally(detail: detail)
+            }
+        }
     }
 
     private func hero(_ detail: GameDetail) -> some View {
@@ -153,18 +164,29 @@ struct GameDetailView: View {
 
     private func pinButton(_ detail: GameDetail) -> some View {
         let pinned = liveActivities.isPinned(gamePk: detail.gamePk)
+        let latestPlay = detail.plays.first
         return Button {
-            Task { await liveActivities.toggle(game: scoreGame(from: detail)) }
+            Task {
+                await liveActivities.toggle(
+                    game: scoreGame(from: detail),
+                    lastPlay: detail.lastPlay ?? latestPlay?.description,
+                    batterName: latestPlay?.batter,
+                    pitcherName: latestPlay?.pitcher
+                )
+            }
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: pinned ? "pin.slash.fill" : "lock.iphone")
-                Text(pinned ? L10n.unpinFromLockScreen : L10n.pinToLockScreen)
-                    .font(.headline)
+                Image(systemName: pinned ? "checkmark.circle.fill" : "lock.iphone")
+                Text(pinned ? L10n.onLockScreen : L10n.followLive)
+                    .font(.subheadline.weight(.heavy))
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .foregroundStyle(pinned ? LidomTheme.text : Color.white)
-            .background(pinned ? LidomTheme.cardAlt : LidomTheme.live, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(.vertical, 13)
+            .foregroundStyle(pinned ? Color(hex: "#0B101D") : Color.white)
+            .background(
+                pinned ? Color(hex: "#F5B700") : LidomTheme.live,
+                in: Capsule()
+            )
         }
         .buttonStyle(.plain)
     }
@@ -258,10 +280,15 @@ struct GameDetailView: View {
             ForEach(team.batting) { batter in
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(batter.name)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(LidomTheme.text)
-                            .lineLimit(1)
+                        HStack(spacing: 5) {
+                            Text(batter.name)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(LidomTheme.text)
+                                .lineLimit(1)
+                            if batter.hasMlbExperience == true {
+                                MlbBadgeView(debutYear: batter.mlbDebutYear, compact: true)
+                            }
+                        }
                         Text([batter.jerseyNumber.map { "#\($0)" }, batter.position].compactMap { $0 }.joined(separator: " · "))
                             .font(.caption2)
                             .foregroundStyle(LidomTheme.muted)
@@ -296,10 +323,15 @@ struct GameDetailView: View {
             ForEach(team.pitching) { pitcher in
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(pitcher.name)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(LidomTheme.text)
-                            .lineLimit(1)
+                        HStack(spacing: 5) {
+                            Text(pitcher.name)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(LidomTheme.text)
+                                .lineLimit(1)
+                            if pitcher.hasMlbExperience == true {
+                                MlbBadgeView(debutYear: pitcher.mlbDebutYear, compact: true)
+                            }
+                        }
                         if let summary = pitcher.summary {
                             Text(summary)
                                 .font(.caption2)
@@ -405,7 +437,7 @@ struct GameDetailView: View {
                         .font(.caption.monospacedDigit().weight(.bold))
                         .foregroundStyle(LidomTheme.text)
                 }
-                Text(play.description)
+                Text(DominicanPlayCopy.localizePlay(play.description, language: preferences.language.rawValue) ?? play.description)
                     .font(.subheadline)
                     .foregroundStyle(LidomTheme.text)
                 if let batter = play.batter {
@@ -417,6 +449,130 @@ struct GameDetailView: View {
         }
         .padding(14)
         .lidomCard(radius: 16)
+    }
+
+    private func commentsSection(_ detail: GameDetail) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text(L10n.commentsTab)
+                        .font(.headline)
+                        .foregroundStyle(LidomTheme.text)
+                    Spacer()
+                    Button {
+                        Task { await model.loadComments(preferences: preferences) }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(LidomTheme.muted)
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                TextField(L10n.commentNicknamePlaceholder, text: $preferences.nickname)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(10)
+                    .background(LidomTheme.cardAlt, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .foregroundStyle(LidomTheme.text)
+
+                HStack(spacing: 8) {
+                    TextField(L10n.commentBodyPlaceholder, text: $commentDraft, axis: .vertical)
+                        .lineLimit(1...3)
+                        .padding(10)
+                        .background(LidomTheme.cardAlt, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .foregroundStyle(LidomTheme.text)
+
+                    Button {
+                        let text = commentDraft
+                        Task {
+                            let ok = await model.postComment(body: text, preferences: preferences)
+                            if ok { commentDraft = "" }
+                        }
+                    } label: {
+                        Text(L10n.sendComment)
+                            .font(.subheadline.weight(.heavy))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                            .background(LidomTheme.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.isPostingComment || commentDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .opacity(model.isPostingComment || commentDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1)
+                }
+
+                if let commentError = model.commentError {
+                    Text(commentError)
+                        .font(.footnote)
+                        .foregroundStyle(LidomTheme.warning)
+                }
+            }
+            .padding(14)
+            .lidomCard()
+
+            if model.comments.isEmpty && !model.isLoadingComments {
+                EmptyStateCard(
+                    icon: "bubble.left.and.bubble.right",
+                    title: L10n.commentsTab,
+                    message: L10n.noCommentsYet
+                )
+            } else {
+                ForEach(model.comments) { comment in
+                    commentRow(comment)
+                }
+            }
+        }
+    }
+
+    private func commentRow(_ comment: GameComment) -> some View {
+        let flair = comment.teamId.flatMap { TeamPalette.identity(id: $0) }
+        return HStack(alignment: .top, spacing: 10) {
+            if let flair {
+                TeamCrest(abbreviation: flair.abbreviation, teamId: flair.id, colorHex: flair.primaryHex, size: 30)
+            } else {
+                Circle()
+                    .fill(LidomTheme.cardAlt)
+                    .frame(width: 30, height: 30)
+                    .overlay(
+                        Text(String(comment.nickname.prefix(2)).uppercased())
+                            .font(.caption2.weight(.black))
+                            .foregroundStyle(LidomTheme.muted)
+                    )
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(comment.nickname)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(LidomTheme.text)
+                    if let flair {
+                        Text(flair.abbreviation)
+                            .font(.system(size: 9, weight: .black))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(Color(hex: flair.primaryHex), in: Capsule())
+                    }
+                    Spacer()
+                    Text(relativeCommentTime(comment.createdAt))
+                        .font(.caption2)
+                        .foregroundStyle(LidomTheme.faint)
+                }
+                Text(comment.body)
+                    .font(.subheadline)
+                    .foregroundStyle(LidomTheme.text.opacity(0.92))
+            }
+        }
+        .padding(12)
+        .lidomCard(radius: 16)
+    }
+
+    private func relativeCommentTime(_ iso: String) -> String {
+        guard let date = DateFormatting.parseISO(iso) else { return "" }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = L10n.language.locale
+        formatter.unitsStyle = .abbreviated
+        return formatter.localizedString(for: date, relativeTo: Date())
     }
 
     private func matchup(_ detail: GameDetail) -> some View {

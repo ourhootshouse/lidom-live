@@ -39,19 +39,30 @@ export function TeamDetailView({
   const [tab, setTab] = useState<"roster" | "schedule">("roster");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<PositionFilter>("all");
+  const [mlbOnly, setMlbOnly] = useState(false);
   const color = teamColor(team.id, team.primaryColor);
   const upcoming = games.filter((game) => !isFinalGame(game));
   const recent = [...games.filter((game) => isFinalGame(game))].reverse();
+
+  const mlbCount = useMemo(
+    () => groups.reduce((sum, g) => sum + g.players.filter((p) => p.hasMlbExperience).length, 0),
+    [groups],
+  );
 
   const filteredGroups = useMemo(() => {
     const trimmed = query.trim().toLowerCase();
     return groups
       .map((group) => ({
         ...group,
-        players: group.players.filter((player) => matchesPosition(player, filter) && (!trimmed || player.fullName.toLowerCase().includes(trimmed))),
+        players: group.players.filter(
+          (player) =>
+            matchesPosition(player, filter) &&
+            (!mlbOnly || Boolean(player.hasMlbExperience)) &&
+            (!trimmed || player.fullName.toLowerCase().includes(trimmed)),
+        ),
       }))
       .filter((group) => group.players.length > 0);
-  }, [groups, query, filter]);
+  }, [groups, query, filter, mlbOnly]);
 
   return (
     <div className="page">
@@ -98,6 +109,13 @@ export function TeamDetailView({
               </button>
             ))}
           </div>
+          <div className="mlb-filter-row">
+            <button type="button" className={`mlb-toggle${mlbOnly ? " active" : ""}`} onClick={() => setMlbOnly((v) => !v)}>
+              {mlbOnly ? "★ " : "☆ "}
+              {l10n.mlbOnlyFilter}
+            </button>
+            {mlbCount > 0 ? <span className="muted" style={{ fontSize: 12, fontWeight: 650 }}>{l10n.mlbPlayersCount(mlbCount)}</span> : null}
+          </div>
           {loading && filteredGroups.length === 0
             ? Array.from({ length: 6 }, (_, index) => <div key={index} className="skeleton" style={{ height: 56, borderRadius: 16 }} />)
             : null}
@@ -108,10 +126,20 @@ export function TeamDetailView({
                 <div key={player.id} className="player-row">
                   <span className="jersey">{player.jerseyNumber || "—"}</span>
                   <span style={{ flex: 1 }}>
-                    <strong style={{ display: "block" }}>{player.fullName}</strong>
+                    <span style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <strong>{player.fullName}</strong>
+                      {player.hasMlbExperience ? (
+                        <span className="mlb-badge">
+                          {player.mlbDebutYear ? `MLB '${String(player.mlbDebutYear).slice(-2)}` : "MLB"}
+                        </span>
+                      ) : null}
+                    </span>
                     <span className="muted" style={{ fontSize: 12 }}>
                       {l10n.positionName(player.positionName)}
                       {player.status ? ` · ${l10n.playerStatus(player.status)}` : ""}
+                      {player.hasMlbExperience && player.mlbOrg ? (
+                        <span className="mlb-org"> · {player.mlbOrg}</span>
+                      ) : null}
                     </span>
                   </span>
                   <span className="muted" style={{ fontWeight: 850, fontSize: 12 }}>

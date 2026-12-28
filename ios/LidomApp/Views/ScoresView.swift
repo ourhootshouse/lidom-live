@@ -5,12 +5,15 @@ struct ScoresView: View {
     @EnvironmentObject private var liveActivities: LiveActivityManager
     @EnvironmentObject private var push: PushNotificationManager
     @StateObject private var model: ScoresViewModel
+    @StateObject private var pickem: PickemViewModel
     @State private var showTeamSwitcher = false
+    @State private var showPickemSheet = false
     private let api: APIClient
 
     init(api: APIClient) {
         self.api = api
         _model = StateObject(wrappedValue: ScoresViewModel(api: api))
+        _pickem = StateObject(wrappedValue: PickemViewModel(api: api))
     }
 
     var body: some View {
@@ -21,6 +24,13 @@ struct ScoresView: View {
                     VStack(alignment: .leading, spacing: 18) {
                         header
                         DateStripView(dates: model.dateStrip, selectedDate: $model.selectedDate)
+
+                        PickemBannerCard(
+                            stats: pickem.stats,
+                            pickedCount: pickem.picksByGame.count,
+                            totalGames: model.games.count,
+                            onOpen: { showPickemSheet = true }
+                        )
 
                         if let hero = model.favoriteGame(teamId: preferences.favoriteTeamId) {
                             FavoriteHeroCard(
@@ -49,8 +59,28 @@ struct ScoresView: View {
                         }
 
                         ForEach(model.games) { game in
+                            let gamePick = pickem.picksByGame[game.gamePk]
                             NavigationLink(value: GameRoute(gamePk: game.gamePk)) {
-                                GameRowView(game: game, records: model.records)
+                                GameRowView(
+                                    game: game,
+                                    records: model.records,
+                                    isPinned: liveActivities.isPinned(gamePk: game.gamePk),
+                                    onToggleLiveActivity: {
+                                        Task { await liveActivities.toggle(game: game) }
+                                    },
+                                    pickedTeamId: gamePick?.pickedTeamId,
+                                    pickResult: gamePick?.result,
+                                    onPickTeam: { teamId in
+                                        Task {
+                                            await pickem.pick(
+                                                game: game,
+                                                teamId: teamId,
+                                                date: model.selectedDate,
+                                                preferences: preferences
+                                            )
+                                        }
+                                    }
+                                )
                             }
                             .buttonStyle(.plain)
                         }
@@ -73,10 +103,33 @@ struct ScoresView: View {
             .navigationDestination(for: GameRoute.self) { route in
                 GameDetailView(gamePk: route.gamePk, api: api, previewGame: model.games.first { $0.gamePk == route.gamePk })
             }
-            .refreshable { await model.load(preferences: preferences) }
-            .task { await model.load(preferences: preferences) }
-            .onChange(of: model.selectedDate) { _, _ in
-                Task { await model.load(preferences: preferences) }
+            .refreshable {
+                await model.load(preferences: preferences)
+                await pickem.load(date: model.selectedDate, preferences: preferences)
+                for game in model.games where liveActivities.isPinned(gamePk: game.gamePk) {
+                    await liveActivities.updateLocally(game: game)
+                }
+            }
+            .task {
+                await model.load(preferences: preferences)
+                await pickem.load(date: model.selectedDate, preferences: preferences)
+                for game in model.games where liveActivities.isPinned(gamePk: game.gamePk) {
+                    await liveActivities.updateLocally(game: game)
+                }
+            }
+            .onChange(of: model.selectedDate) { _, newDate in
+                Task {
+                    await model.load(preferences: preferences)
+                    await pickem.load(date: newDate, preferences: preferences)
+                }
+            }
+            .sheet(isPresented: $showPickemSheet) {
+                PickemSheetView(
+                    pickem: pickem,
+                    date: model.selectedDate,
+                    games: model.games
+                )
+                .environmentObject(preferences)
             }
             .sheet(isPresented: $showTeamSwitcher) {
                 FavoriteTeamSwitcher(selectedTeamId: preferences.favoriteTeamId) { team in

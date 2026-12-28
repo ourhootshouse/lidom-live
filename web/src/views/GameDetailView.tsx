@@ -1,12 +1,13 @@
-import { useMemo, useState } from "react";
-import { hasStarted, isFinalGame, isLiveGame, visibleScore } from "../api";
+import { useEffect, useMemo, useState } from "react";
+import { fetchComments, hasStarted, isFinalGame, isLiveGame, postComment, visibleScore } from "../api";
 import { BaseDiamond } from "../components/BaseDiamond";
 import { Crest } from "../components/Crest";
 import { StatusPill } from "../components/GameCard";
 import { localTime, mediumDate } from "../dates";
 import type { L10n } from "../l10n";
-import { teamColor } from "../teams";
-import type { BoxscoreTeam, GameDetail, PlayByPlayItem, ScoreGame } from "../types";
+import { readFavoriteTeamId, readNickname, writeNickname } from "../prefs";
+import { identityFor, teamColor } from "../teams";
+import type { BoxscoreTeam, GameComment, GameDetail, PlayByPlayItem, ScoreGame } from "../types";
 
 
 interface GameDetailViewProps {
@@ -19,7 +20,7 @@ interface GameDetailViewProps {
 }
 
 export function GameDetailView({ l10n, detail, previewGame, loading, error, onClose }: GameDetailViewProps) {
-  const [tab, setTab] = useState<"box" | "plays" | "info">("box");
+  const [tab, setTab] = useState<"box" | "plays" | "comments" | "info">("box");
   const [homeBox, setHomeBox] = useState(false);
 
   return (
@@ -46,12 +47,16 @@ export function GameDetailView({ l10n, detail, previewGame, loading, error, onCl
               <button className={tab === "plays" ? "active" : ""} onClick={() => setTab("plays")}>
                 {l10n.playByPlay}
               </button>
+              <button className={tab === "comments" ? "active" : ""} onClick={() => setTab("comments")}>
+                {l10n.commentsTab}
+              </button>
               <button className={tab === "info" ? "active" : ""} onClick={() => setTab("info")}>
                 {l10n.info}
               </button>
             </div>
             {tab === "box" ? <BoxScore detail={detail} l10n={l10n} homeBox={homeBox} onHomeBox={setHomeBox} /> : null}
             {tab === "plays" ? <Plays detail={detail} l10n={l10n} /> : null}
+            {tab === "comments" ? <CommentsTab gamePk={detail.gamePk} l10n={l10n} /> : null}
             {tab === "info" ? <InfoTab detail={detail} previewGame={previewGame} l10n={l10n} /> : null}
           </>
         ) : null}
@@ -413,4 +418,126 @@ function groupPlays(plays: PlayByPlayItem[]) {
 function sortKey(key: string): number {
   const [inning, half] = key.split("-");
   return Number(inning) * 2 + (half === "B" ? 1 : 0);
+}
+
+function CommentsTab({ gamePk, l10n }: { gamePk: number; l10n: L10n }) {
+  const [comments, setComments] = useState<GameComment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [posting, setPosting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [nickname, setNickname] = useState(() => readNickname());
+  const [body, setBody] = useState("");
+
+  async function refresh() {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetchComments(gamePk, 50);
+      setComments(res.comments);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void refresh();
+  }, [gamePk]);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = body.trim();
+    if (!trimmed) return;
+    setPosting(true);
+    setError(null);
+    try {
+      const created = await postComment(gamePk, {
+        nickname: nickname.trim().length >= 2 ? nickname.trim() : "FanRD",
+        teamId: readFavoriteTeamId(),
+        body: trimmed,
+      });
+      setComments((prev) => [created, ...prev]);
+      setBody("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error");
+    } finally {
+      setPosting(false);
+    }
+  }
+
+  return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <form className="card comment-composer" onSubmit={handleSubmit}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <strong>{l10n.commentsTab}</strong>
+          <button type="button" className="today-btn" onClick={() => void refresh()}>
+            ↻
+          </button>
+        </div>
+        <input
+          className="comment-input"
+          value={nickname}
+          onChange={(e) => {
+            setNickname(e.target.value);
+            writeNickname(e.target.value);
+          }}
+          placeholder={l10n.commentNickname}
+          maxLength={24}
+        />
+        <div style={{ display: "flex", gap: 8 }}>
+          <input
+            className="comment-input"
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder={l10n.commentPlaceholder}
+            maxLength={280}
+          />
+          <button type="submit" className="primary-btn" style={{ width: "auto", padding: "10px 16px" }} disabled={posting || !body.trim()}>
+            {l10n.sendComment}
+          </button>
+        </div>
+        {error ? <p className="error" style={{ margin: 0 }}>{error}</p> : null}
+      </form>
+      {!loading && comments.length === 0 ? (
+        <div className="card empty">
+          <div className="icon">💬</div>
+          <h3>{l10n.commentsTab}</h3>
+          <p>{l10n.noCommentsYet}</p>
+        </div>
+      ) : (
+        comments.map((comment) => {
+          const flair = comment.teamId ? identityFor(comment.teamId) : undefined;
+          return (
+            <div key={comment.id} className="comment-row">
+              {flair ? (
+                <Crest teamId={flair.id} name={flair.name} size={30} />
+              ) : (
+                <span className="jersey" style={{ width: 30, height: 30, fontSize: 11 }}>
+                  {comment.nickname.slice(0, 2).toUpperCase()}
+                </span>
+              )}
+              <div style={{ flex: 1 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <strong>{comment.nickname}</strong>
+                  {flair ? (
+                    <span className="badge" style={{ background: flair.primaryHex, color: "#fff" }}>
+                      {flair.abbreviation}
+                    </span>
+                  ) : null}
+                  <span className="faint" style={{ marginLeft: "auto", fontSize: 11 }}>
+                    {new Date(comment.createdAt).toLocaleTimeString(l10n.language === "es" ? "es-DO" : "en-US", {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                </div>
+                <p style={{ margin: "4px 0 0", fontSize: 14 }}>{comment.body}</p>
+              </div>
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
 }

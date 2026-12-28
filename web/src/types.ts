@@ -114,7 +114,15 @@ export interface ScheduleResponse {
   games: ScoreGame[];
 }
 
-export interface BoxscoreBatter {
+export interface MlbPlayerBadge {
+  hasMlbExperience?: boolean;
+  mlbDebutDate?: string | null;
+  mlbDebutYear?: number | null;
+  mlbOrg?: string | null;
+  mlbOrgAbbrev?: string | null;
+}
+
+export interface BoxscoreBatter extends MlbPlayerBadge {
   id: number;
   name: string;
   jerseyNumber: string | null;
@@ -130,7 +138,7 @@ export interface BoxscoreBatter {
   avg: string | null;
 }
 
-export interface BoxscorePitcher {
+export interface BoxscorePitcher extends MlbPlayerBadge {
   id: number;
   name: string;
   jerseyNumber: string | null;
@@ -224,7 +232,7 @@ export interface GameDetail {
   lastPlay: string | null;
 }
 
-export interface RosterPlayer {
+export interface RosterPlayer extends MlbPlayerBadge {
   id: number;
   fullName: string;
   jerseyNumber: string | null;
@@ -244,7 +252,57 @@ export interface RosterResponse {
   teamId: number;
   season: string;
   team: TeamSummary;
+  mlbCount?: number;
   groups: RosterGroup[];
+}
+
+export interface GameComment {
+  id: number;
+  gamePk: number;
+  nickname: string;
+  teamId: number | null;
+  body: string;
+  createdAt: string;
+}
+
+export interface GameCommentsResponse {
+  gamePk: number;
+  comments: GameComment[];
+}
+
+export interface PickemPick {
+  deviceId: string;
+  nickname: string;
+  gamePk: number;
+  gameDate: string;
+  pickedTeamId: number;
+  result: "win" | "loss" | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PickemStats {
+  wins: number;
+  losses: number;
+  pending: number;
+  winPct: number;
+  streak: number;
+}
+
+export interface PickemLeaderboardEntry {
+  rank: number;
+  nickname: string;
+  wins: number;
+  losses: number;
+  winPct: number;
+  streak: number;
+}
+
+export interface PickemResponse {
+  date: string;
+  picks: PickemPick[];
+  stats: PickemStats;
+  leaderboard: PickemLeaderboardEntry[];
 }
 
 export interface RouteState {

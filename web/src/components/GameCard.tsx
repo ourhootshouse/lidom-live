@@ -10,6 +10,9 @@ interface GameCardProps {
   records?: Record<number, StandingRow>;
   l10n: L10n;
   onOpen: (gamePk: number) => void;
+  pickedTeamId?: number | null;
+  pickResult?: "win" | "loss" | null;
+  onPickTeam?: (game: ScoreGame, teamId: number) => void;
 }
 
 export function StatusPill({
@@ -31,10 +34,11 @@ export function StatusPill({
   return <span className="time-pill">{game.startTime ? localTime(game.startTime, l10n.language) : ""}</span>;
 }
 
-export function GameCard({ game, records = {}, l10n, onOpen }: GameCardProps) {
+export function GameCard({ game, records = {}, l10n, onOpen, pickedTeamId, pickResult, onPickTeam }: GameCardProps) {
   const winnerAway = winnerIsAway(game);
+  const canPick = !isLiveGame(game) && !isFinalGame(game) && !!onPickTeam;
   return (
-    <button className="game-card" onClick={() => onOpen(game.gamePk)}>
+    <div className="game-card" role="button" tabIndex={0} onClick={() => onOpen(game.gamePk)} onKeyDown={(e) => e.key === "Enter" && onOpen(game.gamePk)}>
       <div className="game-card-top">
         <span className="badge">{l10n.gameTypeLabel(game.gameTypeLabel).toUpperCase()}</span>
         <div className="game-card-top" style={{ marginLeft: "auto" }}>
@@ -87,7 +91,41 @@ export function GameCard({ game, records = {}, l10n, onOpen }: GameCardProps) {
           </span>
         ) : null}
       </div>
-    </button>
+      {canPick ? (
+        <div className="inline-pick-row" onClick={(e) => e.stopPropagation()}>
+          <span className="faint" style={{ fontSize: 10, fontWeight: 900, textTransform: "uppercase" }}>
+            {l10n.pickWinner}
+          </span>
+          <button
+            type="button"
+            className={`pick-chip${pickedTeamId === game.away.id ? " selected" : ""}`}
+            onClick={() => onPickTeam?.(game, game.away.id)}
+          >
+            {pickedTeamId === game.away.id ? "✓ " : ""}
+            {game.away.abbreviation}
+          </button>
+          <button
+            type="button"
+            className={`pick-chip${pickedTeamId === game.home.id ? " selected" : ""}`}
+            onClick={() => onPickTeam?.(game, game.home.id)}
+          >
+            {pickedTeamId === game.home.id ? "✓ " : ""}
+            {game.home.abbreviation}
+          </button>
+        </div>
+      ) : pickedTeamId ? (
+        <div className="inline-pick-row">
+          <span className="muted" style={{ fontSize: 11, fontWeight: 700 }}>
+            {l10n.pickWinner}: {pickedTeamId === game.away.id ? game.away.abbreviation : game.home.abbreviation}
+          </span>
+          {pickResult ? (
+            <span className={pickResult === "win" ? "pick-result-win" : "pick-result-loss"}>
+              {pickResult === "win" ? l10n.pickWin : l10n.pickLoss}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

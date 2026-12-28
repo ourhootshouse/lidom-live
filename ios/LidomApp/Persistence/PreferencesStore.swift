@@ -31,7 +31,11 @@ final class PreferencesStore: ObservableObject {
         willSet { defaults.set(newValue.rawValue, forKey: PreferenceKey.language) }
         didSet { persist() }
     }
+    @Published var nickname: String {
+        didSet { defaults.set(nickname, forKey: PreferenceKey.nickname) }
+    }
 
+    let pickemDeviceId: String
     private let defaults = AppGroup.defaults
 
     init() {
@@ -49,12 +53,25 @@ final class PreferencesStore: ObservableObject {
         if storedLanguage == nil {
             defaults.set(language.rawValue, forKey: PreferenceKey.language)
         }
+        nickname = defaults.string(forKey: PreferenceKey.nickname) ?? ""
+        if let existingId = defaults.string(forKey: PreferenceKey.pickemDeviceId), existingId.count >= 8 {
+            pickemDeviceId = existingId
+        } else {
+            let generated = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+            defaults.set(generated, forKey: PreferenceKey.pickemDeviceId)
+            pickemDeviceId = generated
+        }
         defaults.set(backendURL, forKey: PreferenceKey.backendURL)
     }
 
     var favoriteTeam: Team? {
         guard let favoriteTeamId else { return nil }
         return MockData.team(favoriteTeamId)
+    }
+
+    var effectiveNickname: String {
+        let trimmed = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.count >= 2 ? trimmed : "FanRD"
     }
 
     func completeOnboarding(teamId: Int) {
@@ -77,6 +94,7 @@ final class PreferencesStore: ObservableObject {
         defaults.set(alertScoreChanges, forKey: PreferenceKey.alertScoreChanges)
         defaults.set(alertFinalScore, forKey: PreferenceKey.alertFinalScore)
         defaults.set(language.rawValue, forKey: PreferenceKey.language)
+        defaults.set(nickname, forKey: PreferenceKey.nickname)
         KeychainStore.writeDeviceToken(deviceToken)
     }
 }

@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var preferences: PreferencesStore
     @EnvironmentObject private var push: PushNotificationManager
+    @EnvironmentObject private var liveActivities: LiveActivityManager
     @ObservedObject private var ads = AdManager.shared
     @State private var showTeamPicker = false
 
@@ -125,13 +126,81 @@ struct SettingsView: View {
     }
 
     private var liveActivitiesCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label(L10n.liveActivities, systemImage: "platter.filled.top.iphone")
-                .font(.headline)
-                .foregroundStyle(LidomTheme.text)
-            Text(L10n.liveActivitiesMessage)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label(L10n.previewLiveActivityTitle, systemImage: "platter.filled.top.iphone")
+                    .font(.headline)
+                    .foregroundStyle(LidomTheme.text)
+                Spacer()
+                if liveActivities.isPreviewActive {
+                    Text(L10n.onLockScreen)
+                        .font(.caption2.weight(.heavy))
+                        .foregroundStyle(Color(hex: "#0B101D"))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color(hex: "#F5B700"), in: Capsule())
+                }
+            }
+
+            Text(L10n.previewLiveActivitySubtitle)
                 .font(.subheadline)
                 .foregroundStyle(LidomTheme.muted)
+
+            VStack(spacing: 8) {
+                Button {
+                    Task { await liveActivities.startPreview() }
+                } label: {
+                    Label(L10n.startSampleGame, systemImage: "play.circle.fill")
+                        .font(.subheadline.weight(.bold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 11)
+                        .background(Color(hex: "#003087"), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+
+                HStack(spacing: 8) {
+                    Button {
+                        Task { await liveActivities.simulateNextPreviewPlay() }
+                    } label: {
+                        Label(L10n.simulateNextPlay, systemImage: "forward.fill")
+                            .font(.caption.weight(.bold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(LidomTheme.cardAlt, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .stroke(Color(hex: "#F5B700").opacity(0.6), lineWidth: 1)
+                            )
+                            .foregroundStyle(LidomTheme.text)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        Task { await liveActivities.endPreview() }
+                    } label: {
+                        Label(L10n.endPreview, systemImage: "stop.circle")
+                            .font(.caption.weight(.bold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(LidomTheme.cardAlt, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .stroke(LidomTheme.hairline, lineWidth: 1)
+                            )
+                            .foregroundStyle(LidomTheme.muted)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!liveActivities.isPreviewActive)
+                    .opacity(liveActivities.isPreviewActive ? 1 : 0.5)
+                }
+            }
+
+            if let error = liveActivities.lastError {
+                Text(error)
+                    .font(.footnote)
+                    .foregroundStyle(LidomTheme.warning)
+            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

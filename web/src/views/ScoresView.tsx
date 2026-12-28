@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { isFinalGame, isLiveGame, visibleScore } from "../api";
+import { useEffect, useState } from "react";
+import { fetchPickem, isFinalGame, isLiveGame, submitPick, visibleScore } from "../api";
 import { DateStrip } from "../components/Sheets";
 import { BaseDiamond } from "../components/BaseDiamond";
 import { Crest } from "../components/Crest";
@@ -7,7 +7,8 @@ import { GameCard, StatusPill } from "../components/GameCard";
 import { dateStrip, localTime, todayIso } from "../dates";
 import type { L10n } from "../l10n";
 import { teamColor, withAlpha } from "../teams";
-import type { ScoreGame, StandingRow, Team } from "../types";
+import { getOrCreateDeviceId, readNickname, writeNickname } from "../prefs";
+import type { PickemLeaderboardEntry, PickemPick, PickemStats, ScoreGame, StandingRow, Team } from "../types";
 
 interface ScoresViewProps {
   l10n: L10n;
@@ -38,10 +39,54 @@ export function ScoresView({
   const dates = dateStrip(selectedDate, today);
   const favoriteGame = favoriteTeam ? games.find((game) => game.away.id === favoriteTeam.id || game.home.id === favoriteTeam.id) : undefined;
   const glow = favoriteTeam ? teamColor(favoriteTeam.id, favoriteTeam.primaryColor) : "#7AA2FF";
+  const [pickemOpen, setPickemOpen] = useState(false);
+  const [nickname, setNickname] = useState(() => readNickname());
+  const [picksByGame, setPicksByGame] = useState<Record<number, PickemPick>>({});
+  const [pickStats, setPickStats] = useState<PickemStats>({ wins: 0, losses: 0, pending: 0, winPct: 0, streak: 0 });
+  const [leaderboard, setLeaderboard] = useState<PickemLeaderboardEntry[]>([]);
+  const [pickError, setPickError] = useState<string | null>(null);
 
   useEffect(() => {
     document.getElementById(`date-${selectedDate}`)?.scrollIntoView({ inline: "center", block: "nearest" });
   }, [selectedDate, dates.length]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const deviceId = getOrCreateDeviceId();
+    fetchPickem(selectedDate, deviceId)
+      .then((res) => {
+        if (cancelled) return;
+        const map: Record<number, PickemPick> = {};
+        for (const p of res.picks) map[p.gamePk] = p;
+        setPicksByGame(map);
+        setPickStats(res.stats);
+        setLeaderboard(res.leaderboard);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDate]);
+
+  async function handlePick(game: ScoreGame, teamId: number) {
+    if (isLiveGame(game) || isFinalGame(game)) return;
+    setPickError(null);
+    const deviceId = getOrCreateDeviceId();
+    const effectiveNick = nickname.trim().length >= 2 ? nickname.trim() : "FanRD";
+    try {
+      const res = await submitPick({
+        deviceId,
+        nickname: effectiveNick,
+        gamePk: game.gamePk,
+        gameDate: selectedDate,
+        pickedTeamId: teamId,
+      });
+      setPicksByGame((prev) => ({ ...prev, [game.gamePk]: res.pick }));
+      setPickStats(res.stats);
+    } catch (err) {
+      setPickError(err instanceof Error ? err.message : "Error");
+    }
+  }
 
   return (
     <div className="page">
@@ -53,6 +98,65 @@ export function ScoresView({
         onSelect={onSelectDate}
         onOpenCalendar={onOpenCalendar}
       />
+      <button type="button" className="pickem-banner" onClick={() => setPickemOpen((v) => !v)}>
+        <div className="pickem-icon">{pickStats.streak > 0 ? "🔥" : "🏆"}</div>
+        <div style={{ flex: 1 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <strong>{l10n.pickemTitle}</strong>
+            {pickStats.streak > 0 ? <span className="streak-pill">🔥 {pickStats.streak}</span> : null}
+          </div>
+          <div className="muted" style={{ fontSize: 12 }}>
+            {pickStats.wins}-{pickStats.losses} · {Object.keys(picksByGame).length}/{games.length} {l10n.pickWinner.toLowerCase()}
+          </div>
+        </div>
+        <span className="faint" style={{ fontWeight: 800 }}>{pickemOpen ? "▲" : "▼"}</span>
+      </button>
+      {pickemOpen ? (
+        <div className="pickem-panel">
+          <div className="pickem-stats-grid">
+            <div className="pickem-stat-box">
+              <div className="faint" style={{ fontSize: 10, fontWeight: 800 }}>W-L</div>
+              <strong>{pickStats.wins}-{pickStats.losses}</strong>
+            </div>
+            <div className="pickem-stat-box">
+              <div className="faint" style={{ fontSize: 10, fontWeight: 800 }}>{l10n.streakLabel.toUpperCase()}</div>
+              <strong>{pickStats.streak > 0 ? `🔥 ${pickStats.streak}` : "0"}</strong>
+            </div>
+            <div className="pickem-stat-box">
+              <div className="faint" style={{ fontSize: 10, fontWeight: 800 }}>PCT</div>
+              <strong>.{String(Math.round(pickStats.winPct * 1000)).padStart(3, "0")}</strong>
+            </div>
+          </div>
+          <input
+            className="comment-input"
+            value={nickname}
+            onChange={(e) => {
+              setNickname(e.target.value);
+              writeNickname(e.target.value);
+            }}
+            placeholder={l10n.commentNickname}
+            maxLength={24}
+          />
+          {pickError ? <p className="error" style={{ margin: 0 }}>{pickError}</p> : null}
+          <div>
+            <div className="group-label" style={{ marginBottom: 6 }}>{l10n.leaderboardTitle.toUpperCase()}</div>
+            {leaderboard.length === 0 ? (
+              <p className="muted" style={{ margin: 0, fontSize: 13 }}>{l10n.noLeaderboardYet}</p>
+            ) : (
+              <div style={{ display: "grid", gap: 6 }}>
+                {leaderboard.map((row) => (
+                  <div key={row.rank} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+                    <span style={{ width: 26, fontWeight: 900, color: row.rank <= 3 ? "#f5b700" : "var(--muted)" }}>#{row.rank}</span>
+                    <span style={{ flex: 1, fontWeight: 650 }}>{row.nickname}</span>
+                    {row.streak > 0 ? <span style={{ color: "#f5b700", fontSize: 12, fontWeight: 800 }}>🔥{row.streak}</span> : null}
+                    <strong>{row.wins}-{row.losses}</strong>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
       {favoriteGame && favoriteTeam ? (
         <FavoriteHero game={favoriteGame} favoriteTeam={favoriteTeam} records={records} l10n={l10n} onOpen={onOpenGame} />
       ) : null}
@@ -64,9 +168,21 @@ export function ScoresView({
         </>
       ) : null}
       {error ? <p className="error">{error}</p> : null}
-      {games.map((game) => (
-        <GameCard key={game.gamePk} game={game} records={records} l10n={l10n} onOpen={onOpenGame} />
-      ))}
+      {games.map((game) => {
+        const pick = picksByGame[game.gamePk];
+        return (
+          <GameCard
+            key={game.gamePk}
+            game={game}
+            records={records}
+            l10n={l10n}
+            onOpen={onOpenGame}
+            pickedTeamId={pick?.pickedTeamId ?? null}
+            pickResult={pick?.result ?? null}
+            onPickTeam={handlePick}
+          />
+        );
+      })}
       {!loading && games.length === 0 ? (
         <div className="card empty">
           <div className="icon">☾</div>

@@ -16,6 +16,8 @@ enum PreferenceKey {
     static let alertFinalScore = "alertFinalScore"
     static let deviceToken = "deviceToken"
     static let language = "language"
+    static let nickname = "nickname"
+    static let pickemDeviceId = "pickemDeviceId"
 }
 
 enum AppConfig {

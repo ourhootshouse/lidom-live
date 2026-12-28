@@ -1,5 +1,10 @@
 import type {
+  GameComment,
+  GameCommentsResponse,
   GameDetail,
+  PickemPick,
+  PickemResponse,
+  PickemStats,
   RosterResponse,
   ScheduleResponse,
   ScoresResponse,
@@ -131,4 +136,55 @@ export function winnerIsAway(game: { abstractState: string; away: { score: numbe
 
 export function involvesTeam(game: { away: { id: number }; home: { id: number } }, teamId: number): boolean {
   return game.away.id === teamId || game.home.id === teamId;
+}
+
+async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const url = new URL(path, `${API_BASE}/`);
+  const response = await fetch(url.toString(), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    let msg = `HTTP ${response.status}`;
+    try {
+      const err = (await response.json()) as { error?: string };
+      if (err?.error) msg = err.error;
+    } catch {
+      // ignore
+    }
+    throw new ApiError(msg, response.status);
+  }
+  return (await response.json()) as T;
+}
+
+export async function fetchComments(gamePk: number, limit = 50): Promise<GameCommentsResponse> {
+  assertGamePk(gamePk);
+  return getJson<GameCommentsResponse>(`/api/games/${gamePk}/comments`, { limit: String(limit) });
+}
+
+export async function postComment(
+  gamePk: number,
+  input: { nickname: string; teamId: number | null; body: string },
+): Promise<GameComment> {
+  assertGamePk(gamePk);
+  const res = await postJson<{ ok: boolean; comment: GameComment }>(`/api/games/${gamePk}/comments`, input);
+  return res.comment;
+}
+
+export async function fetchPickem(date: string, deviceId: string): Promise<PickemResponse> {
+  assertDate(date, "date");
+  return getJson<PickemResponse>("/api/pickem", { date, deviceId });
+}
+
+export async function submitPick(input: {
+  deviceId: string;
+  nickname: string;
+  gamePk: number;
+  gameDate: string;
+  pickedTeamId: number;
+}): Promise<{ ok: boolean; pick: PickemPick; stats: PickemStats }> {
+  assertGamePk(input.gamePk);
+  assertDate(input.gameDate, "gameDate");
+  return postJson<{ ok: boolean; pick: PickemPick; stats: PickemStats }>("/api/pickem", input);
 }

@@ -300,6 +300,41 @@ export function createL10n(language: Language) {
     todayAccessibility: (dateLabel: string) => t(`Hoy, ${dateLabel}`, `Today, ${dateLabel}`),
     back: t("Atrás", "Back"),
     refresh: t("Actualizar", "Refresh"),
+    commentsTab: t("Comentarios", "Comments"),
+    commentNickname: t("Tu apodo (ej. ElTigreRD)", "Your nickname"),
+    commentPlaceholder: t("Escribe tu comentario del juego...", "Drop your take on the game..."),
+    sendComment: t("Enviar", "Post"),
+    noCommentsYet: t("Sé el primero en comentar este juego.", "Be the first to comment on this game."),
+    pickemTitle: t("Pick'Em Diario", "Daily Pick'Em"),
+    pickemSubtitle: t("Elige quién gana antes del primer lanzamiento", "Pick winners before first pitch"),
+    pickWinner: t("Tu pick", "Your pick"),
+    pickLocked: t("Cerrado", "Locked"),
+    pickWin: t("Acertado", "Win"),
+    pickLoss: t("Fallado", "Loss"),
+    streakLabel: t("Racha", "Streak"),
+    leaderboardTitle: t("Tabla de líderes", "Leaderboard"),
+    noLeaderboardYet: t("Aún no hay resultados calificados.", "No graded picks yet."),
+    mlbOnlyFilter: t("Solo MLB", "MLB Only"),
+    mlbPlayersCount: (count: number) => t(`${count} con experiencia MLB`, `${count} with MLB experience`),
+    localizePlay: (text: string) => {
+      if (language !== "es") return text;
+      const lower = text.toLowerCase();
+      if (lower.includes("ponche") || lower.includes("jonrón") || lower.includes("doble matanza") || lower.includes("sencillo")) return text;
+      if (lower.includes("double play")) return `Doble matanza — ${text}`;
+      if (lower.includes("homers") || lower.includes("home run")) return `Jonrón — ${text}`;
+      if (lower.includes("strikes out swinging")) return `Ponche tirándole — ${text}`;
+      if (lower.includes("strikes out") || lower.includes("called out on strikes")) return `Ponche — ${text}`;
+      if (lower.includes("walks") || lower.includes("base on balls")) return `Base por bolas — ${text}`;
+      if (lower.includes("singles")) return `Sencillo — ${text}`;
+      if (lower.includes("doubles")) return `Doble — ${text}`;
+      if (lower.includes("triples")) return `Triple — ${text}`;
+      if (lower.includes("sac fly") || lower.includes("sacrifice fly")) return `Elevado de sacrificio — ${text}`;
+      if (lower.includes("hit by pitch")) return `Pelotazo — ${text}`;
+      if (lower.includes("grounds out")) return `Rola de out — ${text}`;
+      if (lower.includes("flies out") || lower.includes("pops out")) return `Elevado de out — ${text}`;
+      if (lower.includes("lines out")) return `Línea de out — ${text}`;
+      return text;
+    },
   };
 }
 

@@ -20,6 +20,12 @@ export interface LinescoreInning {
   home: number | null;
 }
 
+export interface SideTotals {
+  runs: number;
+  hits: number;
+  errors: number;
+}
+
 export interface LinescoreState {
   currentInning: number | null;
   currentInningOrdinal: string | null;
@@ -59,7 +65,15 @@ export interface ScoreGame {
   linescore: LinescoreState | null;
 }
 
-export interface BoxscoreBatter {
+export interface MlbPlayerBadge {
+  hasMlbExperience?: boolean;
+  mlbDebutDate?: string | null;
+  mlbDebutYear?: number | null;
+  mlbOrg?: string | null;
+  mlbOrgAbbrev?: string | null;
+}
+
+export interface BoxscoreBatter extends MlbPlayerBadge {
   id: number;
   name: string;
   jerseyNumber: string | null;
@@ -75,7 +89,7 @@ export interface BoxscoreBatter {
   avg: string | null;
 }
 
-export interface BoxscorePitcher {
+export interface BoxscorePitcher extends MlbPlayerBadge {
   id: number;
   name: string;
   jerseyNumber: string | null;
@@ -171,7 +185,7 @@ export interface StandingsResponse {
   roundRobinSource: "mlb-postseason" | "derived-from-schedule" | "empty";
 }
 
-export interface RosterPlayer {
+export interface RosterPlayer extends MlbPlayerBadge {
   id: number;
   fullName: string;
   jerseyNumber: string | null;
@@ -186,10 +200,76 @@ export interface RosterResponse {
   teamId: number;
   season: string;
   team: TeamSummary;
+  mlbCount?: number;
   groups: Array<{
     name: RosterPlayer["group"];
     players: RosterPlayer[];
   }>;
+}
+
+export interface MlbWatchPlayer extends RosterPlayer {
+  teamId: number;
+  teamAbbreviation: string;
+  teamShortName: string;
+  teamColor: string;
+}
+
+export interface MlbWatchResponse {
+  season: string;
+  teamId: number | null;
+  total: number;
+  players: MlbWatchPlayer[];
+}
+
+export interface GameComment {
+  id: number;
+  gamePk: number;
+  nickname: string;
+  teamId: number | null;
+  body: string;
+  createdAt: string;
+}
+
+export interface GameCommentsResponse {
+  gamePk: number;
+  comments: GameComment[];
+}
+
+export type PickResult = "win" | "loss" | null;
+
+export interface PickemPick {
+  deviceId: string;
+  nickname: string;
+  gamePk: number;
+  gameDate: string;
+  pickedTeamId: number;
+  result: PickResult;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PickemStats {
+  wins: number;
+  losses: number;
+  pending: number;
+  winPct: number;
+  streak: number;
+}
+
+export interface PickemLeaderboardEntry {
+  rank: number;
+  nickname: string;
+  wins: number;
+  losses: number;
+  winPct: number;
+  streak: number;
+}
+
+export interface PickemResponse {
+  date: string;
+  picks: PickemPick[];
+  stats: PickemStats;
+  leaderboard: PickemLeaderboardEntry[];
 }
 
 export interface GameStateSnapshot {
@@ -206,9 +286,13 @@ export interface GameStateSnapshot {
   inning: number | null;
   isTopInning: boolean | null;
   outs: number | null;
+  balls?: number | null;
+  strikes?: number | null;
   onFirst: boolean;
   onSecond: boolean;
   onThird: boolean;
+  batterName?: string | null;
+  pitcherName?: string | null;
   lastPlay: string | null;
   status: string;
 }
@@ -232,12 +316,18 @@ export interface GameEvent {
 export interface LiveActivityContentState {
   awayScore: number;
   homeScore: number;
+  status: string;
   inning: number;
   isTopInning: boolean;
   outs: number;
+  balls: number;
+  strikes: number;
   onFirst: boolean;
   onSecond: boolean;
   onThird: boolean;
-  status: string;
-  lastPlay: string;
+  batterName: string | null;
+  pitcherName: string | null;
+  lastPlay: string | null;
+  language: "es" | "en";
+  updatedAt: number;
 }

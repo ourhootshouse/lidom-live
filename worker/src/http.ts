@@ -1,6 +1,7 @@
 export const MAX_JSON_BODY_BYTES = 2048;
 export const PUSH_TOKEN_PATTERN = /^[0-9a-fA-F]{64,200}$/;
 export const GAME_PK_PATTERN = /^\d{1,10}$/;
+export const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 export const MIN_SEASON = 2015;
 export const MAX_SEASON = 2035;
 export const MAX_SCHEDULE_SPAN_DAYS = 45;
@@ -48,26 +49,44 @@ export function applySecurityHeaders(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+export function isCommunityPath(pathname: string): boolean {
+  if (pathname === "/api/pickem") return true;
+  if (/^\/api\/games\/[^/]+\/comments$/.test(pathname)) return true;
+  return false;
+}
+
 export function isPublicReadPath(pathname: string): boolean {
   if (pathname === "/" || pathname === "/api/health" || pathname === "/api/teams") return true;
   if (pathname === "/api/scores" || pathname === "/api/standings" || pathname === "/api/schedule") return true;
+  if (pathname === "/api/mlb-watch") return true;
+  if (isCommunityPath(pathname)) return true;
   if (/^\/api\/games\/[^/]+$/.test(pathname)) return true;
   if (/^\/api\/teams\/[^/]+\/roster$/.test(pathname)) return true;
   return false;
 }
 
 export function isWritePath(pathname: string): boolean {
-  return pathname === "/api/devices" || pathname === "/api/devices/register" || pathname === "/api/live-activities" || pathname === "/api/live-activities/register";
+  return (
+    pathname === "/api/devices" ||
+    pathname === "/api/devices/register" ||
+    pathname === "/api/live-activities" ||
+    pathname === "/api/live-activities/register"
+  );
 }
 
 export function applyCorsHeaders(response: Response, request: Request): Response {
   const url = new URL(request.url);
   const headers = new Headers(response.headers);
+  const community = isCommunityPath(url.pathname);
   const publicRead =
     isPublicReadPath(url.pathname) &&
     (request.method === "GET" || request.method === "HEAD" || request.method === "OPTIONS");
 
-  if (publicRead) {
+  if (community) {
+    headers.set("Access-Control-Allow-Origin", "*");
+    headers.set("Access-Control-Allow-Methods", "GET,HEAD,POST,OPTIONS");
+    headers.set("Access-Control-Allow-Headers", "Content-Type");
+  } else if (publicRead) {
     headers.set("Access-Control-Allow-Origin", "*");
     headers.set("Access-Control-Allow-Methods", "GET,HEAD,OPTIONS");
     headers.set("Access-Control-Allow-Headers", "Content-Type");
@@ -111,18 +130,25 @@ export function isIsoDate(value: string | null): value is string {
 export function isValidCalendarDate(value: string | null): value is string {
   if (!isIsoDate(value)) return false;
   const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+  );
 }
 
 export function calendarDaySpan(startDate: string, endDate: string): number {
-  const start = Date.parse(`${startDate}T00:00:00Z`);
-  const end = Date.parse(`${endDate}T00:00:00Z`);
-  return Math.round((end - start) / 86_400_000);
+  const [sy, sm, sd] = startDate.split("-").map(Number);
+  const [ey, em, ed] = endDate.split("-").map(Number);
+  const startMs = Date.UTC(sy, sm - 1, sd);
+  const endMs = Date.UTC(ey, em - 1, ed);
+  return Math.round((endMs - startMs) / 86_400_000);
 }
 
-export function isValidSeason(value: string): boolean {
-  if (!/^\d{4}$/.test(value)) return false;
+export function isValidSeason(value: string | null): value is string {
+  if (!value || !/^\d{4}$/.test(value)) return false;
   const year = Number(value);
   return year >= MIN_SEASON && year <= MAX_SEASON;
 }
@@ -131,105 +157,81 @@ export function isPushToken(value: unknown): value is string {
   return typeof value === "string" && PUSH_TOKEN_PATTERN.test(value);
 }
 
+export function isValidDeviceId(value: unknown): value is string {
+  return typeof value === "string" && DEVICE_ID_PATTERN.test(value);
+}
+
 export function parseGamePk(value: unknown): number | null {
   if (typeof value === "number") {
     if (!Number.isInteger(value) || value < MIN_GAME_PK || value > MAX_GAME_PK) return null;
     return value;
   }
-  if (typeof value === "string" && GAME_PK_PATTERN.test(value)) {
+  if (typeof value === "string") {
+    if (!GAME_PK_PATTERN.test(value)) return null;
     const parsed = Number(value);
-    if (parsed < MIN_GAME_PK || parsed > MAX_GAME_PK) return null;
+    if (!Number.isSafeInteger(parsed) || parsed < MIN_GAME_PK || parsed > MAX_GAME_PK) return null;
     return parsed;
   }
   return null;
 }
 
-async function readBodyLimited(request: Request, maxBytes: number): Promise<Uint8Array> {
-  if (!request.body) return new Uint8Array();
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let received = 0;
+async function readLimitedText(request: Request, maxBytes: number): Promise<string> {
+  const declared = request.headers.get("Content-Length");
+  if (declared != null && /^\d+$/.test(declared.trim()) && Number(declared.trim()) > maxBytes) {
+    throw new HttpError(413, `Request body exceeds ${maxBytes} bytes`);
+  }
 
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+
+  const chunks: Uint8Array[] = [];
+  let total = 0;
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
-    if (!value) continue;
-    received += value.byteLength;
-    if (received > maxBytes) {
-      try {
-        await reader.cancel();
-      } catch {
-        // Ignore cancel failures after rejecting an oversized body.
-      }
-      throw new HttpError(413, "Payload Too Large");
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new HttpError(413, `Request body exceeds ${maxBytes} bytes`);
     }
     chunks.push(value);
   }
 
-  const body = new Uint8Array(received);
+  const merged = new Uint8Array(total);
   let offset = 0;
   for (const chunk of chunks) {
-    body.set(chunk, offset);
+    merged.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return body;
+  return new TextDecoder("utf-8", { fatal: true }).decode(merged);
 }
 
-export async function readJson<T>(request: Request): Promise<T> {
-  const declared = request.headers.get("content-length");
-  if (declared != null && declared !== "") {
-    const length = Number(declared);
-    if (!Number.isFinite(length) || length < 0) {
-      throw new HttpError(400, "Invalid Content-Length");
-    }
-    if (length > MAX_JSON_BODY_BYTES) {
-      throw new HttpError(413, "Payload Too Large");
-    }
-  }
-
-  let bytes: Uint8Array;
+export async function readJson<T>(request: Request, maxBytes = MAX_JSON_BODY_BYTES): Promise<T> {
   try {
-    bytes = await readBodyLimited(request, MAX_JSON_BODY_BYTES);
+    const raw = await readLimitedText(request, maxBytes);
+    if (!raw.trim()) throw new HttpError(400, "JSON body is required");
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new HttpError(400, "JSON body must be an object");
+    }
+    return parsed as T;
   } catch (error) {
     if (error instanceof HttpError) throw error;
-    throw new HttpError(400, "Invalid request body");
-  }
-
-  if (bytes.byteLength === 0) {
-    throw new HttpError(400, "Invalid JSON body");
-  }
-
-  try {
-    return JSON.parse(new TextDecoder().decode(bytes)) as T;
-  } catch {
     throw new HttpError(400, "Invalid JSON body");
   }
 }
 
-export async function readOptionalJson<T>(request: Request): Promise<T | null> {
-  const declared = request.headers.get("content-length");
-  if ((declared == null || declared === "" || declared === "0") && !request.body) {
-    return null;
-  }
-  if (declared === "0") return null;
-
-  const clone = request.clone();
-  const declaredLength = clone.headers.get("content-length");
-  if (declaredLength != null && declaredLength !== "") {
-    const length = Number(declaredLength);
-    if (Number.isFinite(length) && length === 0) return null;
-  }
-
+export async function readOptionalJson<T>(request: Request, maxBytes = MAX_JSON_BODY_BYTES): Promise<T | null> {
   try {
-    const bytes = await readBodyLimited(request, MAX_JSON_BODY_BYTES);
-    if (bytes.byteLength === 0) return null;
-    try {
-      return JSON.parse(new TextDecoder().decode(bytes)) as T;
-    } catch {
-      throw new HttpError(400, "Invalid JSON body");
+    const raw = await readLimitedText(request, maxBytes);
+    if (!raw.trim()) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new HttpError(400, "JSON body must be an object");
     }
+    return parsed as T;
   } catch (error) {
     if (error instanceof HttpError) throw error;
-    throw new HttpError(400, "Invalid request body");
+    throw new HttpError(400, "Invalid JSON body");
   }
 }

@@ -363,4 +363,49 @@ enum L10n {
     static func todayAccessibility(_ dateLabel: String) -> String {
         pick("Hoy, \(dateLabel)", "Today, \(dateLabel)")
     }
+
+    // MARK: - Live Activity Follow & Preview
+    static var followLive: String { pick("Seguir en vivo", "Follow Live") }
+    static var onLockScreen: String { pick("En pantalla de bloqueo", "On Lock Screen") }
+    static var previewLiveActivityTitle: String { pick("Probar Live Activity", "Preview Live Activity") }
+    static var previewLiveActivitySubtitle: String {
+        pick(
+            "Prueba la pantalla de bloqueo y Dynamic Island ahora mismo con un Licey vs. Escogido en la baja de la 9ª.",
+            "Test the Lock Screen and Dynamic Island right now with a Licey vs. Escogido bottom-9th thriller."
+        )
+    }
+    static var startSampleGame: String { pick("Iniciar juego de prueba", "Start Sample Game") }
+    static var simulateNextPlay: String { pick("Simular siguiente jugada", "Simulate Next Play") }
+    static var endPreview: String { pick("Terminar prueba", "End Preview") }
+
+    // MARK: - Comments
+    static var commentsTab: String { pick("Comentarios", "Comments") }
+    static var commentNicknamePlaceholder: String { pick("Tu apodo (ej. ElTigreRD)", "Your nickname") }
+    static var commentBodyPlaceholder: String { pick("Escribe tu comentario del juego...", "Drop your take on the game...") }
+    static var sendComment: String { pick("Enviar", "Post") }
+    static var noCommentsYet: String {
+        pick("Sé el primero en comentar este juego.", "Be the first to comment on this game.")
+    }
+
+    // MARK: - Pick'Em
+    static var pickemTitle: String { pick("Pick'Em Diario", "Daily Pick'Em") }
+    static var pickemSubtitle: String { pick("Elige quién gana antes del primer lanzamiento", "Pick winners before first pitch") }
+    static var pickWinner: String { pick("Tu pick", "Your pick") }
+    static var pickLocked: String { pick("Cerrado", "Locked") }
+    static var pickWin: String { pick("Acertado", "Win") }
+    static var pickLoss: String { pick("Fallado", "Loss") }
+    static var streakLabel: String { pick("Racha", "Streak") }
+    static var leaderboardTitle: String { pick("Tabla de líderes", "Leaderboard") }
+    static var noLeaderboardYet: String { pick("Aún no hay resultados calificados.", "No graded picks yet.") }
+
+    static var done: String { pick("Listo", "Done") }
+
+    // MARK: - MLB Watch
+    static var mlbOnlyFilter: String { pick("Solo MLB", "MLB Only") }
+    static func mlbPlayersCount(_ count: Int) -> String {
+        pick("\(count) con experiencia MLB", "\(count) with MLB experience")
+    }
+    static func mlbDebutLabel(_ year: Int) -> String {
+        pick("MLB '\(String(year).suffix(2))", "MLB '\(String(year).suffix(2))")
+    }
 }

@@ -119,6 +119,34 @@ struct TeamDetailView: View {
                 }
             }
 
+            HStack(spacing: 10) {
+                Button {
+                    rosterModel.mlbOnly.toggle()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: rosterModel.mlbOnly ? "star.fill" : "star")
+                            .font(.caption.weight(.bold))
+                        Text(L10n.mlbOnlyFilter)
+                            .font(.caption.weight(.heavy))
+                    }
+                    .foregroundStyle(rosterModel.mlbOnly ? Color(hex: "#0B101D") : Color(hex: "#F5B700"))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(
+                        rosterModel.mlbOnly ? Color(hex: "#F5B700") : Color(hex: "#F5B700").opacity(0.14),
+                        in: Capsule()
+                    )
+                }
+                .buttonStyle(.plain)
+
+                if rosterModel.mlbPlayersCount > 0 {
+                    Text(L10n.mlbPlayersCount(rosterModel.mlbPlayersCount))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(LidomTheme.muted)
+                }
+                Spacer()
+            }
+
             if rosterModel.isLoading && rosterModel.filteredPlayers.isEmpty {
                 ForEach(0..<6, id: \.self) { _ in
                     SkeletonBlock(height: 56, radius: 16)
@@ -154,13 +182,27 @@ struct TeamDetailView: View {
                 .foregroundStyle(LidomTheme.text)
                 .frame(width: 42, height: 32)
                 .background(LidomTheme.cardAlt, in: Capsule())
-            VStack(alignment: .leading, spacing: 2) {
-                Text(player.fullName)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(LidomTheme.text)
-                Text(playerMeta(player))
-                    .font(.caption)
-                    .foregroundStyle(LidomTheme.muted)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(player.fullName)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(LidomTheme.text)
+                        .lineLimit(1)
+                    if player.hasMlbExperience == true {
+                        MlbBadgeView(debutYear: player.mlbDebutYear, compact: true)
+                    }
+                }
+                HStack(spacing: 6) {
+                    Text(playerMeta(player))
+                        .font(.caption)
+                        .foregroundStyle(LidomTheme.muted)
+                    if player.hasMlbExperience == true, let org = player.mlbOrg, !org.isEmpty {
+                        Text("· \(org)")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color(hex: "#F5B700").opacity(0.9))
+                            .lineLimit(1)
+                    }
+                }
             }
             Spacer()
             Text(player.position)

@@ -1,4 +1,4 @@
-import type { GameStateSnapshot } from "./types";
+import type { GameComment, GameStateSnapshot, PickemPick, PickResult } from "./types";
 
 export interface DeviceRecord {
   deviceToken: string;
@@ -203,5 +203,301 @@ export async function saveGameState(db: D1Database, state: GameStateSnapshot): P
       JSON.stringify(state),
       nowIso(),
     )
+    .run();
+}
+
+
+const communityTablesReady = new WeakSet<D1Database>();
+
+export async function ensureCommunityTables(db: D1Database): Promise<void> {
+  if (communityTablesReady.has(db)) return;
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS game_comments (
+         id INTEGER PRIMARY KEY AUTOINCREMENT,
+         game_pk INTEGER NOT NULL,
+         nickname TEXT NOT NULL,
+         team_id INTEGER,
+         body TEXT NOT NULL,
+         created_at TEXT NOT NULL,
+         ip_hash TEXT
+       )`,
+    )
+    .run();
+  await db
+    .prepare(
+      "CREATE INDEX IF NOT EXISTS idx_game_comments_game_created ON game_comments (game_pk, created_at DESC)",
+    )
+    .run();
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS pickem_picks (
+         device_id TEXT NOT NULL,
+         nickname TEXT NOT NULL,
+         game_pk INTEGER NOT NULL,
+         game_date TEXT NOT NULL,
+         picked_team_id INTEGER NOT NULL,
+         result TEXT,
+         created_at TEXT NOT NULL,
+         updated_at TEXT NOT NULL,
+         PRIMARY KEY (device_id, game_pk)
+       )`,
+    )
+    .run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_pickem_picks_date ON pickem_picks (game_date)").run();
+  await db
+    .prepare("CREATE INDEX IF NOT EXISTS idx_pickem_picks_device_date ON pickem_picks (device_id, game_date DESC)")
+    .run();
+  communityTablesReady.add(db);
+}
+
+export async function listGameComments(db: D1Database, gamePk: number, limit = 50): Promise<GameComment[]> {
+  await ensureCommunityTables(db);
+  const clamped = Math.max(1, Math.min(100, limit));
+  const result = await db
+    .prepare(
+      `SELECT id, game_pk, nickname, team_id, body, created_at
+       FROM game_comments
+       WHERE game_pk = ?
+       ORDER BY created_at DESC, id DESC
+       LIMIT ?`,
+    )
+    .bind(gamePk, clamped)
+    .all<{
+      id: number;
+      game_pk: number;
+      nickname: string;
+      team_id: number | null;
+      body: string;
+      created_at: string;
+    }>();
+
+  return (result.results ?? []).map((row) => ({
+    id: Number(row.id),
+    gamePk: Number(row.game_pk),
+    nickname: row.nickname,
+    teamId: row.team_id == null ? null : Number(row.team_id),
+    body: row.body,
+    createdAt: row.created_at,
+  }));
+}
+
+export async function insertGameComment(
+  db: D1Database,
+  input: {
+    gamePk: number;
+    nickname: string;
+    teamId: number | null;
+    body: string;
+    ipHash: string;
+  },
+): Promise<GameComment> {
+  await ensureCommunityTables(db);
+  const createdAt = nowIso();
+  await db
+    .prepare(
+      `INSERT INTO game_comments (game_pk, nickname, team_id, body, created_at, ip_hash)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(input.gamePk, input.nickname, input.teamId, input.body, createdAt, input.ipHash)
+    .run();
+
+  const inserted = await db
+    .prepare(
+      `SELECT id, game_pk, nickname, team_id, body, created_at
+       FROM game_comments
+       WHERE game_pk = ? AND nickname = ? AND created_at = ?
+       ORDER BY id DESC
+       LIMIT 1`,
+    )
+    .bind(input.gamePk, input.nickname, createdAt)
+    .first<{
+      id: number;
+      game_pk: number;
+      nickname: string;
+      team_id: number | null;
+      body: string;
+      created_at: string;
+    }>();
+
+  return {
+    id: Number(inserted?.id ?? 0),
+    gamePk: input.gamePk,
+    nickname: input.nickname,
+    teamId: input.teamId,
+    body: input.body,
+    createdAt,
+  };
+}
+
+function mapPickRow(row: {
+  device_id: string;
+  nickname: string;
+  game_pk: number;
+  game_date: string;
+  picked_team_id: number;
+  result: string | null;
+  created_at: string;
+  updated_at: string;
+}): PickemPick {
+  return {
+    deviceId: row.device_id,
+    nickname: row.nickname,
+    gamePk: Number(row.game_pk),
+    gameDate: row.game_date,
+    pickedTeamId: Number(row.picked_team_id),
+    result: (row.result === "win" || row.result === "loss" ? row.result : null) as PickResult,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export async function upsertPickemPick(
+  db: D1Database,
+  input: {
+    deviceId: string;
+    nickname: string;
+    gamePk: number;
+    gameDate: string;
+    pickedTeamId: number;
+  },
+): Promise<PickemPick> {
+  await ensureCommunityTables(db);
+  const ts = nowIso();
+  await db
+    .prepare(
+      `INSERT INTO pickem_picks (
+         device_id, nickname, game_pk, game_date, picked_team_id, result, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)
+       ON CONFLICT(device_id, game_pk) DO UPDATE SET
+         nickname = excluded.nickname,
+         game_date = excluded.game_date,
+         picked_team_id = excluded.picked_team_id,
+         updated_at = excluded.updated_at`,
+    )
+    .bind(input.deviceId, input.nickname, input.gamePk, input.gameDate, input.pickedTeamId, ts, ts)
+    .run();
+
+  const row = await db
+    .prepare(
+      `SELECT device_id, nickname, game_pk, game_date, picked_team_id, result, created_at, updated_at
+       FROM pickem_picks
+       WHERE device_id = ? AND game_pk = ?`,
+    )
+    .bind(input.deviceId, input.gamePk)
+    .first<{
+      device_id: string;
+      nickname: string;
+      game_pk: number;
+      game_date: string;
+      picked_team_id: number;
+      result: string | null;
+      created_at: string;
+      updated_at: string;
+    }>();
+
+  if (row) return mapPickRow(row);
+  return {
+    deviceId: input.deviceId,
+    nickname: input.nickname,
+    gamePk: input.gamePk,
+    gameDate: input.gameDate,
+    pickedTeamId: input.pickedTeamId,
+    result: null,
+    createdAt: ts,
+    updatedAt: ts,
+  };
+}
+
+export async function listPicksForDevice(db: D1Database, deviceId: string): Promise<PickemPick[]> {
+  await ensureCommunityTables(db);
+  const result = await db
+    .prepare(
+      `SELECT device_id, nickname, game_pk, game_date, picked_team_id, result, created_at, updated_at
+       FROM pickem_picks
+       WHERE device_id = ?
+       ORDER BY game_date DESC, updated_at DESC`,
+    )
+    .bind(deviceId)
+    .all<{
+      device_id: string;
+      nickname: string;
+      game_pk: number;
+      game_date: string;
+      picked_team_id: number;
+      result: string | null;
+      created_at: string;
+      updated_at: string;
+    }>();
+  return (result.results ?? []).map(mapPickRow);
+}
+
+export async function listAllPickemPicks(db: D1Database): Promise<PickemPick[]> {
+  await ensureCommunityTables(db);
+  const result = await db
+    .prepare(
+      `SELECT device_id, nickname, game_pk, game_date, picked_team_id, result, created_at, updated_at
+       FROM pickem_picks
+       ORDER BY game_date DESC, updated_at DESC`,
+    )
+    .all<{
+      device_id: string;
+      nickname: string;
+      game_pk: number;
+      game_date: string;
+      picked_team_id: number;
+      result: string | null;
+      created_at: string;
+      updated_at: string;
+    }>();
+  return (result.results ?? []).map(mapPickRow);
+}
+
+export async function listUngradedPickemDates(db: D1Database, upToDate: string): Promise<string[]> {
+  await ensureCommunityTables(db);
+  const result = await db
+    .prepare(
+      `SELECT DISTINCT game_date
+       FROM pickem_picks
+       WHERE result IS NULL AND game_date <= ?
+       ORDER BY game_date DESC`,
+    )
+    .bind(upToDate)
+    .all<{ game_date: string }>();
+  return (result.results ?? []).map((r) => r.game_date);
+}
+
+export async function listUngradedPicksForDate(db: D1Database, gameDate: string): Promise<PickemPick[]> {
+  await ensureCommunityTables(db);
+  const result = await db
+    .prepare(
+      `SELECT device_id, nickname, game_pk, game_date, picked_team_id, result, created_at, updated_at
+       FROM pickem_picks
+       WHERE result IS NULL AND game_date = ?`,
+    )
+    .bind(gameDate)
+    .all<{
+      device_id: string;
+      nickname: string;
+      game_pk: number;
+      game_date: string;
+      picked_team_id: number;
+      result: string | null;
+      created_at: string;
+      updated_at: string;
+    }>();
+  return (result.results ?? []).map(mapPickRow);
+}
+
+export async function updatePickResult(
+  db: D1Database,
+  deviceId: string,
+  gamePk: number,
+  result: "win" | "loss",
+): Promise<void> {
+  await ensureCommunityTables(db);
+  await db
+    .prepare("UPDATE pickem_picks SET result = ?, updated_at = ? WHERE device_id = ? AND game_pk = ?")
+    .bind(result, nowIso(), deviceId, gamePk)
     .run();
 }

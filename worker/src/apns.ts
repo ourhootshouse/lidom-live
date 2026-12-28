@@ -101,18 +101,27 @@ export function formatAlertPayload(event: GameEvent): AlertPayload {
   };
 }
 
-export function contentStateFromGame(state: GameStateSnapshot): LiveActivityContentState {
+export function contentStateFromGame(
+  state: GameStateSnapshot,
+  nowSeconds = Math.floor(Date.now() / 1000),
+): LiveActivityContentState {
   return {
     awayScore: state.awayScore,
     homeScore: state.homeScore,
+    status: state.status,
     inning: state.inning ?? 0,
     isTopInning: state.isTopInning ?? true,
     outs: state.outs ?? 0,
+    balls: state.balls ?? 0,
+    strikes: state.strikes ?? 0,
     onFirst: state.onFirst,
     onSecond: state.onSecond,
     onThird: state.onThird,
-    status: state.status,
-    lastPlay: state.lastPlay ?? "",
+    batterName: state.batterName ?? null,
+    pitcherName: state.pitcherName ?? null,
+    lastPlay: state.lastPlay ?? null,
+    language: "es",
+    updatedAt: nowSeconds,
   };
 }
 

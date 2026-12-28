@@ -103,6 +103,11 @@ struct BoxscoreBatter: Codable, Identifiable, Hashable {
     let walks: Int
     let strikeouts: Int
     let avg: String?
+    var hasMlbExperience: Bool? = nil
+    var mlbDebutDate: String? = nil
+    var mlbDebutYear: Int? = nil
+    var mlbOrg: String? = nil
+    var mlbOrgAbbrev: String? = nil
 }
 
 struct BoxscorePitcher: Codable, Identifiable, Hashable {
@@ -118,6 +123,11 @@ struct BoxscorePitcher: Codable, Identifiable, Hashable {
     let strikeouts: Int
     let era: String?
     let pitches: Int?
+    var hasMlbExperience: Bool? = nil
+    var mlbDebutDate: String? = nil
+    var mlbDebutYear: Int? = nil
+    var mlbOrg: String? = nil
+    var mlbOrgAbbrev: String? = nil
 }
 
 struct TeamSummary: Codable, Hashable {
@@ -247,6 +257,11 @@ struct RosterPlayer: Codable, Identifiable, Hashable {
     let positionType: String
     let group: String
     let status: String?
+    var hasMlbExperience: Bool? = nil
+    var mlbDebutDate: String? = nil
+    var mlbDebutYear: Int? = nil
+    var mlbOrg: String? = nil
+    var mlbOrgAbbrev: String? = nil
 }
 
 struct RosterGroup: Codable, Hashable {
@@ -258,7 +273,97 @@ struct RosterResponse: Codable {
     let teamId: Int
     let season: String
     let team: TeamSummary
+    var mlbCount: Int? = nil
     let groups: [RosterGroup]
+}
+
+struct GameComment: Codable, Identifiable, Hashable {
+    let id: Int
+    let gamePk: Int
+    let nickname: String
+    let teamId: Int?
+    let body: String
+    let createdAt: String
+}
+
+struct GameCommentsResponse: Codable {
+    let gamePk: Int
+    let comments: [GameComment]
+}
+
+struct PostCommentResponse: Codable {
+    let ok: Bool
+    let comment: GameComment
+}
+
+struct PickemPick: Codable, Identifiable, Hashable {
+    var id: String { "\(deviceId)-\(gamePk)" }
+    let deviceId: String
+    let nickname: String
+    let gamePk: Int
+    let gameDate: String
+    let pickedTeamId: Int
+    let result: String?
+    let createdAt: String
+    let updatedAt: String
+}
+
+struct PickemStats: Codable, Hashable {
+    let wins: Int
+    let losses: Int
+    let pending: Int
+    let winPct: Double
+    let streak: Int
+}
+
+struct PickemLeaderboardEntry: Codable, Identifiable, Hashable {
+    var id: Int { rank }
+    let rank: Int
+    let nickname: String
+    let wins: Int
+    let losses: Int
+    let winPct: Double
+    let streak: Int
+}
+
+struct PickemResponse: Codable {
+    let date: String
+    let picks: [PickemPick]
+    let stats: PickemStats
+    let leaderboard: [PickemLeaderboardEntry]
+}
+
+struct SubmitPickResponse: Codable {
+    let ok: Bool
+    let pick: PickemPick
+    let stats: PickemStats
+}
+
+struct MlbWatchPlayer: Codable, Identifiable, Hashable {
+    let id: Int
+    let fullName: String
+    let jerseyNumber: String?
+    let position: String
+    let positionName: String
+    let positionType: String
+    let group: String
+    let status: String?
+    var hasMlbExperience: Bool? = nil
+    var mlbDebutDate: String? = nil
+    var mlbDebutYear: Int? = nil
+    var mlbOrg: String? = nil
+    var mlbOrgAbbrev: String? = nil
+    let teamId: Int
+    let teamAbbreviation: String
+    let teamShortName: String
+    let teamColor: String
+}
+
+struct MlbWatchResponse: Codable {
+    let season: String
+    let teamId: Int?
+    let total: Int
+    let players: [MlbWatchPlayer]
 }
 
 enum DateFormatting {

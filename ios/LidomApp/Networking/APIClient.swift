@@ -101,7 +101,47 @@ final class APIClient {
             "sandbox": sandbox,
         ]
         if let deviceToken { body["deviceToken"] = deviceToken }
-        try await post("/api/live-activities/register", body: body)
+        try await post("/api/live-activities", body: body)
+    }
+
+    func comments(gamePk: Int, limit: Int = 50) async throws -> GameCommentsResponse {
+        if useMockData { return GameCommentsResponse(gamePk: gamePk, comments: []) }
+        return try await get("/api/games/\(gamePk)/comments", query: ["limit": String(limit)])
+    }
+
+    func postComment(gamePk: Int, nickname: String, teamId: Int?, body: String) async throws -> GameComment {
+        var payload: [String: Any] = ["nickname": nickname, "body": body]
+        if let teamId { payload["teamId"] = teamId }
+        let res: PostCommentResponse = try await postReturning("/api/games/\(gamePk)/comments", body: payload)
+        return res.comment
+    }
+
+    func pickem(date: String, deviceId: String) async throws -> PickemResponse {
+        if useMockData {
+            return PickemResponse(
+                date: date,
+                picks: [],
+                stats: PickemStats(wins: 0, losses: 0, pending: 0, winPct: 0, streak: 0),
+                leaderboard: []
+            )
+        }
+        return try await get("/api/pickem", query: ["date": date, "deviceId": deviceId])
+    }
+
+    func submitPick(deviceId: String, nickname: String, gamePk: Int, gameDate: String, pickedTeamId: Int) async throws -> SubmitPickResponse {
+        return try await postReturning("/api/pickem", body: [
+            "deviceId": deviceId,
+            "nickname": nickname,
+            "gamePk": gamePk,
+            "gameDate": gameDate,
+            "pickedTeamId": pickedTeamId,
+        ])
+    }
+
+    func mlbWatch(season: String = "2026", teamId: Int? = nil) async throws -> MlbWatchResponse {
+        var query = ["season": season]
+        if let teamId { query["teamId"] = String(teamId) }
+        return try await get("/api/mlb-watch", query: query)
     }
 
     func unregisterLiveActivity(token: String) async throws {
@@ -111,6 +151,19 @@ final class APIClient {
 
     private func get<T: Decodable>(_ path: String, query: [String: String] = [:]) async throws -> T {
         let request = try makeRequest(path: path, query: query, method: "GET")
+        let (data, response) = try await session.data(for: request)
+        try validate(response)
+        do {
+            return try decoder.decode(T.self, from: data)
+        } catch {
+            throw APIError.decoding(error)
+        }
+    }
+
+    private func postReturning<T: Decodable>(_ path: String, body: [String: Any]) async throws -> T {
+        var request = try makeRequest(path: path, query: [:], method: "POST")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [])
         let (data, response) = try await session.data(for: request)
         try validate(response)
         do {

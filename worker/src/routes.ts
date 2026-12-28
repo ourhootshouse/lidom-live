@@ -1,5 +1,15 @@
 import { cachedJson } from "./cache";
-import { deleteDevice, deleteLiveActivity, upsertDevice, upsertLiveActivity } from "./db";
+import { hashIp, validateCommentBody, validateNickname, validateOptionalTeamId } from "./comments";
+import {
+  deleteDevice,
+  deleteLiveActivity,
+  insertGameComment,
+  listGameComments,
+  listPicksForDevice,
+  upsertDevice,
+  upsertLiveActivity,
+  upsertPickemPick,
+} from "./db";
 import { currentLidomSeason, defaultSeason, type AppEnv } from "./env";
 import {
   calendarDaySpan,
@@ -8,6 +18,7 @@ import {
   HttpError,
   isPushToken,
   isValidCalendarDate,
+  isValidDeviceId,
   isValidSeason,
   isWritePath,
   json,
@@ -30,8 +41,10 @@ import {
   teamsPath,
   type MlbFetcher,
 } from "./mlb";
+import { buildMlbWatch, enrichGameDetailWithMlbWatch, enrichRosterWithMlbWatch } from "./mlbWatch";
 import { flattenSchedule, normalizeGameDetail, normalizeRoster } from "./normalize";
-import { enforceRateLimit } from "./rateLimit";
+import { buildPickemLeaderboard, computeStatsFromPicks, gradePendingPicks } from "./pickem";
+import { clientIp, enforceRateLimit } from "./rateLimit";
 import { buildStandings } from "./standings";
 import { isLidomTeamId, LIDOM_TEAMS } from "./teams";
 
@@ -104,8 +117,13 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
     return json({ ok: true });
   }
 
+  const isCommentPost = request.method === "POST" && /^\/api\/games\/[^/]+\/comments$/.test(url.pathname);
   if (read || request.method === "POST" || request.method === "DELETE") {
-    const kind = isWritePath(url.pathname) || request.method === "POST" || request.method === "DELETE" ? "write" : "read";
+    const kind = isCommentPost
+      ? "comment"
+      : isWritePath(url.pathname) || request.method === "POST" || request.method === "DELETE"
+        ? "write"
+        : "read";
     const limited = await enforceRateLimit(env.DB, request, kind);
     if (limited) return finish(limited);
   }
@@ -155,6 +173,39 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
     return finish(withCacheHeaders(json({ date, live, games }), 12));
   }
 
+  // Feature #1: Live Game-Thread Comments
+  const commentsMatch = url.pathname.match(/^\/api\/games\/([^/]+)\/comments$/);
+  if (commentsMatch) {
+    const gamePk = parseGamePk(commentsMatch[1]);
+    if (gamePk == null) return finish(errorResponse(400, "gamePk must be a positive integer with at most 10 digits"));
+
+    if (read) {
+      const limitRaw = url.searchParams.get("limit");
+      const limit = limitRaw ? Number(limitRaw) : 50;
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+        return finish(errorResponse(400, "limit must be an integer between 1 and 100"));
+      }
+      const comments = await listGameComments(env.DB, gamePk, limit);
+      return finish(json({ gamePk, comments }));
+    }
+
+    if (request.method === "POST") {
+      const body = await readJson<{ nickname?: unknown; body?: unknown; teamId?: unknown }>(request);
+      const nickname = validateNickname(body.nickname);
+      const text = validateCommentBody(body.body);
+      const teamId = validateOptionalTeamId(body.teamId);
+      const ipHash = await hashIp(clientIp(request));
+      const comment = await insertGameComment(env.DB, {
+        gamePk,
+        nickname,
+        teamId,
+        body: text,
+        ipHash,
+      });
+      return json({ ok: true, comment }, { status: 201 });
+    }
+  }
+
   const gameMatch = url.pathname.match(/^\/api\/games\/([^/]+)$/);
   if (gameMatch && read) {
     const gamePk = parseGamePk(gameMatch[1]);
@@ -172,7 +223,8 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
       } catch {
         scheduleGame = null;
       }
-      return normalizeGameDetail({ gamePk, scheduleGame, linescore, boxscore, playByPlay });
+      const normalized = normalizeGameDetail({ gamePk, scheduleGame, linescore, boxscore, playByPlay });
+      return enrichGameDetailWithMlbWatch(env.DB, mlb, normalized);
     });
     return finish(withCacheHeaders(json(detail), 10));
   }
@@ -217,17 +269,103 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
     return finish(withCacheHeaders(json({ startDate, endDate, teamId, games: filtered }), 60));
   }
 
+  // Feature #3: MLB-to-LIDOM Player Watch (enriched roster + dedicated endpoint)
   const rosterMatch = url.pathname.match(/^\/api\/teams\/(\d+)\/roster$/);
   if (rosterMatch && read) {
     const teamId = Number(rosterMatch[1]);
     if (!isLidomTeamId(teamId)) return finish(errorResponse(404, "Unknown LIDOM team"));
     const season = seasonParam(url, env);
     if (season instanceof Response) return finish(season);
-    const roster = await cachedJson(env.DB, `roster:${teamId}:${season}`, 1800, async () => {
+    const roster = await cachedJson(env.DB, `roster-enriched:${teamId}:${season}`, 1800, async () => {
       const payload = await mlb(rosterPath(teamId, season));
-      return normalizeRoster(teamId, season, payload);
+      const normalized = normalizeRoster(teamId, season, payload);
+      return enrichRosterWithMlbWatch(env.DB, mlb, normalized);
     });
     return finish(withCacheHeaders(json(roster), 1800));
+  }
+
+  if (url.pathname === "/api/mlb-watch" && read) {
+    const season = seasonParam(url, env);
+    if (season instanceof Response) return finish(season);
+    const teamIdRaw = url.searchParams.get("teamId");
+    const teamId = teamIdRaw ? Number(teamIdRaw) : null;
+    if (teamId != null && !isLidomTeamId(teamId)) {
+      return finish(errorResponse(400, "Unknown LIDOM teamId"));
+    }
+    const watch = await cachedJson(env.DB, `mlb-watch:${season}:${teamId ?? "all"}`, 6 * 3600, async () => {
+      return buildMlbWatch(env.DB, mlb, season, teamId);
+    });
+    return finish(withCacheHeaders(json(watch), 1800));
+  }
+
+  // Feature #2: Daily Pick'Em & Streaks
+  if (url.pathname === "/api/pickem") {
+    if (read) {
+      const date = url.searchParams.get("date") || todayAst();
+      if (!isValidCalendarDate(date)) return finish(errorResponse(400, "date must be a real YYYY-MM-DD calendar date"));
+      const deviceId = url.searchParams.get("deviceId")?.trim() || null;
+      if (deviceId != null && !isValidDeviceId(deviceId)) {
+        return finish(errorResponse(400, "deviceId must be 8 to 64 alphanumeric, dash, or underscore characters"));
+      }
+
+      await gradePendingPicks(env, mlb, todayAst());
+      const allDevicePicks = deviceId ? await listPicksForDevice(env.DB, deviceId) : [];
+      const datePicks = allDevicePicks.filter((pick) => pick.gameDate === date);
+      const stats = computeStatsFromPicks(allDevicePicks);
+      const leaderboard = await buildPickemLeaderboard(env.DB, 15);
+      return finish(json({ date, picks: datePicks, stats, leaderboard }));
+    }
+
+    if (request.method === "POST") {
+      const body = await readJson<{
+        deviceId?: unknown;
+        nickname?: unknown;
+        gamePk?: unknown;
+        gameDate?: unknown;
+        pickedTeamId?: unknown;
+      }>(request);
+
+      if (!isValidDeviceId(body.deviceId)) {
+        return errorResponse(400, "deviceId must be 8 to 64 alphanumeric, dash, or underscore characters");
+      }
+      const nickname = validateNickname(body.nickname);
+      const gamePk = parseGamePk(body.gamePk);
+      if (gamePk == null) return errorResponse(400, "gamePk must be a positive integer with at most 10 digits");
+      const gameDate = typeof body.gameDate === "string" ? body.gameDate : null;
+      if (!isValidCalendarDate(gameDate)) {
+        return errorResponse(400, "gameDate must be a real YYYY-MM-DD calendar date");
+      }
+      const pickedTeamId = Number(body.pickedTeamId);
+      if (!isLidomTeamId(pickedTeamId)) {
+        return errorResponse(400, "Unknown LIDOM pickedTeamId");
+      }
+
+      // Check game lock status via schedule
+      const games = await cachedJson(env.DB, `scores:${gameDate}`, 12, async () => {
+        const payload = await mlb(schedulePath(env, { date: gameDate }));
+        return flattenSchedule(payload);
+      });
+      const game = games.find((g) => g.gamePk === gamePk);
+      if (game) {
+        if (game.away.id !== pickedTeamId && game.home.id !== pickedTeamId) {
+          return errorResponse(400, "pickedTeamId must be one of the teams in this game");
+        }
+        if (game.abstractState === "Live" || game.abstractState === "Final") {
+          return errorResponse(409, "Picks are locked once the game has started");
+        }
+      }
+
+      const pick = await upsertPickemPick(env.DB, {
+        deviceId: body.deviceId,
+        nickname,
+        gamePk,
+        gameDate,
+        pickedTeamId,
+      });
+      const allDevicePicks = await listPicksForDevice(env.DB, body.deviceId);
+      const stats = computeStatsFromPicks(allDevicePicks);
+      return json({ ok: true, pick, stats });
+    }
   }
 
   if (url.pathname === "/api/devices/register" && request.method === "POST") {
@@ -263,7 +401,10 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
     return json({ ok: true });
   }
 
-  if (url.pathname === "/api/live-activities/register" && request.method === "POST") {
+  if (
+    (url.pathname === "/api/live-activities/register" || url.pathname === "/api/live-activities") &&
+    request.method === "POST"
+  ) {
     const body = await readJson<{
       activityPushToken?: string;
       gamePk?: number;
@@ -275,14 +416,14 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
       return errorResponse(400, "activityPushToken must be a hex string of 64 to 200 characters");
     }
     const gamePk = parseGamePk(body.gamePk);
-    if (gamePk == null) return errorResponse(400, "gamePk must be a positive integer between 1 and 9999999999");
-    if (body.deviceToken != null && body.deviceToken !== "" && !isPushToken(body.deviceToken)) {
+    if (gamePk == null) return errorResponse(400, "gamePk must be a positive integer with at most 10 digits");
+    if (body.deviceToken && !isPushToken(body.deviceToken)) {
       return errorResponse(400, "deviceToken must be a hex string of 64 to 200 characters");
     }
     await upsertLiveActivity(env.DB, {
       activityPushToken: body.activityPushToken,
       gamePk,
-      deviceToken: body.deviceToken ? body.deviceToken : null,
+      deviceToken: body.deviceToken ?? null,
       sandbox: parseBoolean(body.sandbox, false),
     });
     return json({ ok: true });
@@ -293,23 +434,6 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
     if (token instanceof Response) return token;
     await deleteLiveActivity(env.DB, token);
     return json({ ok: true });
-  }
-
-  if (url.pathname === "/" && read) {
-    return finish(
-      json({
-        service: "lidom-api",
-        docs: [
-          "GET /api/health",
-          "GET /api/teams",
-          "GET /api/scores?date=YYYY-MM-DD",
-          "GET /api/games/:gamePk",
-          "GET /api/standings?season=YYYY",
-          "GET /api/schedule?teamId=&startDate=&endDate=",
-          "GET /api/teams/:teamId/roster?season=YYYY",
-        ],
-      }),
-    );
   }
 
   return finish(errorResponse(404, "Not found"));

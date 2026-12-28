@@ -5,13 +5,15 @@ final class GameDetailViewModel: ObservableObject {
     enum Tab: String, CaseIterable, Identifiable, Hashable {
         case boxScore
         case plays
+        case comments
         case matchup
         var id: String { rawValue }
         var title: String {
             switch self {
             case .boxScore: return L10n.boxScore
-            case .plays: return L10n.playByPlay
-            case .matchup: return L10n.info
+            case .plays: return L10n.plays
+            case .comments: return L10n.commentsTab
+            case .matchup: return L10n.matchup
             }
         }
     }
@@ -21,6 +23,11 @@ final class GameDetailViewModel: ObservableObject {
     @Published var boxTeamIsHome = false
     @Published var isLoading = false
     @Published var errorMessage: String?
+
+    @Published var comments: [GameComment] = []
+    @Published var isLoadingComments = false
+    @Published var isPostingComment = false
+    @Published var commentError: String?
 
     let gamePk: Int
     private let api: APIClient
@@ -35,11 +42,48 @@ final class GameDetailViewModel: ObservableObject {
         isLoading = true
         errorMessage = nil
         do {
-            detail = try await api.game(gamePk: gamePk)
+            detail = try await api.gameDetail(gamePk: gamePk)
         } catch {
             errorMessage = error.localizedDescription
-            detail = MockData.gameDetail
+            if detail == nil { detail = MockData.gameDetail }
         }
         isLoading = false
+        await loadComments(preferences: preferences)
+    }
+
+    func loadComments(preferences: PreferencesStore) async {
+        api.configure(baseURLString: preferences.backendURL, useMockData: preferences.useMockData)
+        isLoadingComments = true
+        commentError = nil
+        do {
+            let res = try await api.comments(gamePk: gamePk, limit: 50)
+            comments = res.comments
+        } catch {
+            commentError = error.localizedDescription
+        }
+        isLoadingComments = false
+    }
+
+    func postComment(body: String, preferences: PreferencesStore) async -> Bool {
+        let trimmedBody = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedBody.isEmpty else { return false }
+        api.configure(baseURLString: preferences.backendURL, useMockData: preferences.useMockData)
+        isPostingComment = true
+        commentError = nil
+        do {
+            let created = try await api.postComment(
+                gamePk: gamePk,
+                nickname: preferences.effectiveNickname,
+                teamId: preferences.favoriteTeamId,
+                body: trimmedBody
+            )
+            comments.insert(created, at: 0)
+            isPostingComment = false
+            return true
+        } catch {
+            commentError = error.localizedDescription
+            isPostingComment = false
+            return false
+        }
     }
 }

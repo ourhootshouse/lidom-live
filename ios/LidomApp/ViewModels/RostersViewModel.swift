@@ -24,6 +24,7 @@ final class RostersViewModel: ObservableObject {
     @Published var roster: RosterResponse?
     @Published var query: String = ""
     @Published var positionFilter: PositionFilter = .all
+    @Published var mlbOnly: Bool = false
     @Published var isLoading = false
     @Published var errorMessage: String?
 
@@ -33,11 +34,18 @@ final class RostersViewModel: ObservableObject {
         self.api = api
     }
 
+    var mlbPlayersCount: Int {
+        if let count = roster?.mlbCount { return count }
+        return roster?.groups.flatMap(\.players).filter { $0.hasMlbExperience == true }.count ?? 0
+    }
+
     var filteredPlayers: [RosterPlayer] {
         guard let roster else { return [] }
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return roster.groups.flatMap(\.players).filter { player in
-            matchesPosition(player) && (trimmed.isEmpty || player.fullName.localizedCaseInsensitiveContains(trimmed))
+            matchesPosition(player)
+                && (!mlbOnly || player.hasMlbExperience == true)
+                && (trimmed.isEmpty || player.fullName.localizedCaseInsensitiveContains(trimmed))
         }
     }
 
@@ -46,7 +54,9 @@ final class RostersViewModel: ObservableObject {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return roster.groups.compactMap { group in
             let players = group.players.filter { player in
-                matchesPosition(player) && (trimmed.isEmpty || player.fullName.localizedCaseInsensitiveContains(trimmed))
+                matchesPosition(player)
+                    && (!mlbOnly || player.hasMlbExperience == true)
+                    && (trimmed.isEmpty || player.fullName.localizedCaseInsensitiveContains(trimmed))
             }
             return players.isEmpty ? nil : RosterGroup(name: group.name, players: players)
         }

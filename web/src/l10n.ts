@@ -20,6 +20,7 @@ export function createL10n(language: Language) {
     language,
     locale: localeFor(language),
     tabScores: t("Marcadores", "Scores"),
+    tabNews: t("Noticias", "News"),
     tabStandings: t("Posiciones", "Standings"),
     tabTeams: t("Equipos", "Teams"),
     tabSchedule: t("Calendario", "Schedule"),
@@ -357,6 +358,56 @@ export function createL10n(language: Language) {
     pickWin: t("Acertado", "Win"),
     pickLoss: t("Fallado", "Loss"),
     streakLabel: t("Racha", "Streak"),
+    newsTitle: t("Noticias LIDOM", "LIDOM News"),
+    newsSubtitle: t("Titulares, traspasos y movimientos", "Headlines, trades & roster moves"),
+    newsAll: t("Todas", "All"),
+    newsLeague: t("LIDOM", "LIDOM"),
+    newsIncludeLeague: t("Incluir noticias de LIDOM", "Include LIDOM news"),
+    newsCatAll: t("Todo", "All"),
+    newsCatTrades: t("Traspasos", "Trades & moves"),
+    newsCatFrontOffice: t("Directivos", "Front office"),
+    newsBadgeTrade: t("Cambio", "Trade"),
+    newsBadgeRoster: t("Movimiento", "Roster"),
+    newsBadgeFrontOffice: t("Directivos", "Front office"),
+    newsBadgeLeague: t("LIDOM", "LIDOM"),
+    newsRefresh: t("Actualizar", "Refresh"),
+    newsLoadMore: t("Cargar más", "Load more"),
+    newsLoadingMore: t("Cargando…", "Loading…"),
+    newsEmpty: t("No hay noticias para este filtro.", "No news items match this filter."),
+    newsError: t("No se pudieron cargar las noticias.", "Could not load news."),
+    newsRetry: t("Reintentar", "Retry"),
+    teamNewsButton: t("Noticias del equipo", "Team news"),
+    formatRelativeTime: (iso: string) => {
+      const ts = Date.parse(iso);
+      if (!Number.isFinite(ts)) return "";
+      const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+      if (diffSec < 60) return t("ahora", "just now");
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return t(`hace ${diffMin} min`, `${diffMin}m ago`);
+      const diffHr = Math.floor(diffMin / 60);
+      if (diffHr < 24) return t(`hace ${diffHr} h`, `${diffHr}h ago`);
+      const diffDays = Math.floor(diffHr / 24);
+      if (diffDays < 7) return t(`hace ${diffDays} d`, `${diffDays}d ago`);
+      return new Date(ts).toLocaleDateString(language === "es" ? "es-DO" : "en-US", {
+        month: "short",
+        day: "numeric",
+      });
+    },
+    localizeTransaction: (text: string) => {
+      if (language !== "es") return text;
+      return text
+        .replace(/\bassigned to\b/i, "asignado a")
+        .replace(/\btraded\b/i, "cambió a")
+        .replace(/\bsigned\b/i, "firmó a")
+        .replace(/\breleased by\b/i, "dejado en libertad por")
+        .replace(/\breleased\b/i, "dejado en libertad")
+        .replace(/\bactivated by\b/i, "activado por")
+        .replace(/\bplaced on\b/i, "colocado en")
+        .replace(/\brecalled by\b/i, "llamado por")
+        .replace(/\boptioned to\b/i, "enviado a")
+        .replace(/\bselected the contract of\b/i, "seleccionó el contrato de")
+        .replace(/\bdesignated for assignment\b/i, "designado para asignación");
+    },
     leaderboardTitle: t("Tabla de líderes", "Leaderboard"),
     noLeaderboardYet: t("Aún no hay resultados calificados.", "No graded picks yet."),
     mlbOnlyFilter: t("Solo MLB", "MLB Only"),

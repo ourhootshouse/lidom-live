@@ -21,6 +21,7 @@ interface TeamDetailViewProps {
   onBack: () => void;
   onFavorite: () => void;
   onOpenGame: (gamePk: number) => void;
+  onOpenNews?: () => void;
 }
 
 export function TeamDetailView({
@@ -35,6 +36,7 @@ export function TeamDetailView({
   onBack,
   onFavorite,
   onOpenGame,
+  onOpenNews,
 }: TeamDetailViewProps) {
   const [tab, setTab] = useState<"roster" | "schedule">("roster");
   const [query, setQuery] = useState("");
@@ -75,7 +77,14 @@ export function TeamDetailView({
           <div style={{ flex: 1 }}>
             <h2 style={{ margin: 0 }}>{team.name}</h2>
             <p style={{ margin: "4px 0", color: "rgba(255,255,255,0.78)" }}>{team.stadium ?? team.locationName ?? ""}</p>
-            <strong>{record}</strong>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
+              <strong>{record}</strong>
+              {onOpenNews ? (
+                <button className="team-news-btn" onClick={onOpenNews}>
+                  {l10n.teamNewsButton} →
+                </button>
+              ) : null}
+            </div>
           </div>
           <button className="icon-btn" onClick={onFavorite} aria-label={l10n.favoriteTeam} style={{ background: "rgba(255,255,255,0.14)" }}>
             {favorite ? "★" : "☆"}

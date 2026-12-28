@@ -8,6 +8,7 @@ import type {
   ReactionEmoji,
   PickemPick,
   PickemResponse,
+  NewsResponse,
   PickemStats,
   RosterResponse,
   ScheduleResponse,
@@ -270,4 +271,32 @@ export async function submitPick(input: {
   assertGamePk(input.gamePk);
   assertDate(input.gameDate, "gameDate");
   return sendJson<{ ok: boolean; pick: PickemPick; stats: PickemStats }>("POST", "/api/pickem", input, true);
+}
+
+export async function fetchNews(params: {
+  team?: "all" | "league" | number;
+  includeLeague?: boolean;
+  category?: string;
+  limit?: number;
+  cursor?: string | null;
+}): Promise<NewsResponse> {
+  const query: Record<string, string> = {};
+  if (params.team === "league") {
+    query.league = "1";
+  } else if (typeof params.team === "number") {
+    query.team = String(params.team);
+    query.includeLeague = params.includeLeague === false ? "0" : "1";
+  } else {
+    query.team = "all";
+  }
+  if (params.category && params.category !== "all") {
+    query.category = params.category;
+  }
+  if (params.limit) {
+    query.limit = String(params.limit);
+  }
+  if (params.cursor) {
+    query.cursor = params.cursor;
+  }
+  return getJson<NewsResponse>("/api/news", query);
 }

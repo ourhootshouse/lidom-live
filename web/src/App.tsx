@@ -53,6 +53,7 @@ import type {
   Team,
 } from "./types";
 import { GameDetailView } from "./views/GameDetailView";
+import { NewsView } from "./views/NewsView";
 import { OnboardingView } from "./views/OnboardingView";
 import { ScheduleView } from "./views/ScheduleView";
 import { ScoresView } from "./views/ScoresView";
@@ -61,12 +62,14 @@ import { StandingsView } from "./views/StandingsView";
 import { TeamDetailView } from "./views/TeamDetailView";
 import { TeamsView } from "./views/TeamsView";
 
+const SETTINGS_ICON = "M12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 0 0 12 8.5zM4 12h2m12 0h2M12 4v2m0 12v2M6.3 6.3l1.4 1.4m8.6 8.6 1.4 1.4m0-11.4-1.4 1.4M7.7 16.3 6.3 17.7";
+
 const TABS: Array<{ id: TabId; icon: string }> = [
   { id: "scores", icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M6.2 6.8c2.2 2.4 2.2 8 0 10.4 M17.8 6.8c-2.2 2.4-2.2 8 0 10.4" },
+  { id: "news", icon: "M4 6h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zm14 4h2v8a2 2 0 0 1-2 2M8 10h6M8 14h6M8 18h4" },
   { id: "schedule", icon: "M7 3v3M17 3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" },
   { id: "standings", icon: "M5 19V9m7 10V5m7 14v-7" },
   { id: "teams", icon: "M12 3 4 7v6c0 5 3.5 7.5 8 9 4.5-1.5 8-4 8-9V7z" },
-  { id: "settings", icon: "M12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 0 0 12 8.5zM4 12h2m12 0h2M12 4v2m0 12v2M6.3 6.3l1.4 1.4m8.6 8.6 1.4 1.4m0-11.4-1.4 1.4M7.7 16.3 6.3 17.7" },
 ];
 
 function TabIcon({ d }: { d: string }) {
@@ -352,6 +355,8 @@ export function App() {
     switch (tab) {
       case "scores":
         return l10n.tabScores;
+      case "news":
+        return l10n.tabNews;
       case "schedule":
         return l10n.tabSchedule;
       case "standings":
@@ -411,6 +416,12 @@ export function App() {
             {tabLabel(tab.id)}
           </button>
         ))}
+        <button
+          className={route.tab === "settings" ? "active" : ""}
+          onClick={() => navigate({ tab: "settings" })}
+        >
+          {tabLabel("settings")}
+        </button>
       </nav>
 
       <div className="main-col">
@@ -442,6 +453,14 @@ export function App() {
               )}
               <span className="chevron">▾</span>
             </button>
+            <button
+              className={route.tab === "settings" ? "topbar-settings-btn active" : "topbar-settings-btn"}
+              onClick={() => navigate({ tab: "settings" })}
+              aria-label={l10n.tabSettings}
+              title={l10n.tabSettings}
+            >
+              <TabIcon d={SETTINGS_ICON} />
+            </button>
           </div>
         </header>
 
@@ -462,6 +481,15 @@ export function App() {
             }}
             onOpenCalendar={() => setCalendarOpen(true)}
             onOpenGame={openGame}
+          />
+        ) : null}
+
+        {route.tab === "news" ? (
+          <NewsView
+            l10n={l10n}
+            teams={teams}
+            favoriteTeamId={favoriteTeamId}
+            initialTeamId={route.teamId}
           />
         ) : null}
 
@@ -504,6 +532,7 @@ export function App() {
             onBack={() => navigate({ tab: "teams" })}
             onFavorite={() => applyFavorite(currentTeam.id)}
             onOpenGame={openGame}
+            onOpenNews={() => navigate({ tab: "news", teamId: currentTeam.id })}
           />
         ) : null}
 

@@ -2,7 +2,7 @@ import type { RouteState, TabId } from "./types";
 import { isLidomTeamId } from "./teams";
 import { isValidCalendarDate } from "./dates";
 
-const TABS: TabId[] = ["scores", "schedule", "standings", "teams", "settings"];
+const TABS: TabId[] = ["scores", "news", "schedule", "standings", "teams", "settings"];
 
 function parseGamePk(value: string | undefined): number | undefined {
   if (!value || !/^\d{1,10}$/.test(value)) return undefined;
@@ -45,6 +45,10 @@ export function parseHash(hash: string): RouteState {
   }
 
   const tab = TABS.includes(head as TabId) ? (head as TabId) : "scores";
+  if (tab === "news" && query.get("team")) {
+    const teamId = Number(query.get("team"));
+    if (Number.isInteger(teamId) && isLidomTeamId(teamId)) return { tab, teamId };
+  }
   if (tab === "settings" && query.get("focus") === "nickname") return { tab, focus: "nickname" };
   return { tab };
 }
@@ -60,6 +64,7 @@ export function toHash(route: RouteState): string {
     return route.tab === "scores" ? `#/game/${route.gamePk}` : `#/${route.tab}/game/${route.gamePk}`;
   }
   if (route.tab === "teams" && route.teamId) return `#/teams/${route.teamId}`;
+  if (route.tab === "news" && route.teamId) return `#/news?team=${route.teamId}`;
   if (route.tab === "scores" && route.date) return `#/scores/${route.date}`;
   return `#/${route.tab}`;
 }

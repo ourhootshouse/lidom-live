@@ -47,6 +47,8 @@ final class PreferencesStore: ObservableObject {
     @Published var settingsNicknameRequest: Int = 0
     /// True while Settings should focus the nickname field for the latest request.
     @Published var focusNicknameInSettings: Bool = false
+    @Published var openSettingsRequest: Int = 0
+    @Published var pendingNewsTeamId: Int? = nil
 
     let pickemDeviceId: String
     private let defaults = AppGroup.defaults

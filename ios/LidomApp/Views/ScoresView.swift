@@ -192,6 +192,18 @@ struct ScoresView: View {
             .buttonStyle(.plain)
             .layoutPriority(1)
             .fixedSize(horizontal: true, vertical: false)
+            Button {
+                preferences.openSettingsRequest += 1
+            } label: {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(LidomTheme.muted)
+                    .frame(width: 34, height: 34)
+                    .background(LidomTheme.card, in: Circle())
+                    .overlay(Circle().stroke(LidomTheme.hairline, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.tabSettings)
         }
         .padding(.top, 8)
     }
@@ -348,72 +360,3 @@ struct FavoriteTeamSwitcher: View {
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(LidomTheme.muted)
                         .frame(width: 32, height: 32)
-                        .background(LidomTheme.cardAlt, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.close)
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 18)
-
-            ScrollView {
-                VStack(spacing: 10) {
-                    ForEach(MockData.teams) { team in
-                        teamRow(team)
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 28)
-            }
-            .safeAreaPadding(.bottom, 12)
-        }
-        .lidomScreenBackground()
-        .presentationDetents([.medium, .large])
-        .presentationCornerRadius(28)
-        .presentationDragIndicator(.visible)
-    }
-
-    private func teamRow(_ team: Team) -> some View {
-        let selected = selectedTeamId == team.id
-        let color = TeamPalette.color(id: team.id, fallbackHex: team.primaryColor)
-        return Button {
-            onPick(team)
-        } label: {
-            HStack(spacing: 14) {
-                TeamCrest(abbreviation: team.abbreviation, teamId: team.id, colorHex: team.primaryColor, size: 42)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(team.name)
-                        .font(.headline)
-                        .foregroundStyle(LidomTheme.text)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                    Text(team.locationName ?? "")
-                        .font(.subheadline)
-                        .foregroundStyle(LidomTheme.muted)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                }
-                .layoutPriority(1)
-                Spacer(minLength: 8)
-                if selected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.title3)
-                        .foregroundStyle(color)
-                        .fixedSize()
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 16)
-            .background(
-                selected ? color.opacity(0.16) : LidomTheme.card,
-                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(selected ? color.opacity(0.85) : LidomTheme.hairline, lineWidth: selected ? 1.5 : 1)
-            )
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : AccessibilityTraits())
-    }
-}

@@ -69,9 +69,23 @@ struct TeamDetailView: View {
                     Text(model.team.stadium ?? model.team.locationName ?? "")
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.78))
-                    Text(record)
-                        .font(.title3.monospacedDigit().weight(.heavy))
-                        .foregroundStyle(.white)
+                    HStack(spacing: 10) {
+                        Text(record)
+                            .font(.title3.monospacedDigit().weight(.heavy))
+                            .foregroundStyle(.white)
+                        Button {
+                            preferences.pendingNewsTeamId = model.team.id
+                        } label: {
+                            Text("\(L10n.teamNewsButton) →")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(Color(hex: "#F5B700"))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(Color(hex: "#F5B700").opacity(0.16), in: Capsule())
+                                .overlay(Capsule().stroke(Color(hex: "#F5B700").opacity(0.45), lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
                 Spacer()
                 Button {

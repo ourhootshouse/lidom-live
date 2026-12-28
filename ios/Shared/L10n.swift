@@ -9,6 +9,7 @@ enum L10n {
 
     // MARK: - Tabs
     static var tabScores: String { pick("Marcadores", "Scores") }
+    static var tabNews: String { pick("Noticias", "News") }
     static var tabStandings: String { pick("Posiciones", "Standings") }
     static var tabTeams: String { pick("Equipos", "Teams") }
     static var tabSchedule: String { pick("Calendario", "Schedule") }
@@ -508,5 +509,67 @@ enum L10n {
             "Jugadas clave anuncia hits, carreras, outs, boletos y fin de entrada.",
             "Key plays announces hits, runs, outs, walks, and end of half-innings."
         )
+    }
+
+    // MARK: - News
+    static var newsTitle: String { pick("Noticias LIDOM", "LIDOM News") }
+    static var newsSubtitle: String { pick("Titulares, traspasos y movimientos", "Headlines, trades & roster moves") }
+    static var newsAll: String { pick("Todas", "All") }
+    static var newsLeague: String { pick("LIDOM", "LIDOM") }
+    static var newsIncludeLeague: String { pick("Incluir noticias de LIDOM", "Include LIDOM news") }
+    static var newsCatAll: String { pick("Todo", "All") }
+    static var newsCatTrades: String { pick("Traspasos", "Trades & moves") }
+    static var newsCatFrontOffice: String { pick("Directivos", "Front office") }
+    static var newsBadgeTrade: String { pick("Cambio", "Trade") }
+    static var newsBadgeRoster: String { pick("Movimiento", "Roster") }
+    static var newsBadgeFrontOffice: String { pick("Directivos", "Front office") }
+    static var newsEmpty: String { pick("No hay noticias para este filtro.", "No news items match this filter.") }
+    static var newsError: String { pick("No se pudieron cargar las noticias.", "Could not load news.") }
+    static var newsRetry: String { pick("Reintentar", "Retry") }
+    static var newsLoadMore: String { pick("Cargar más", "Load more") }
+    static var teamNewsButton: String { pick("Noticias del equipo", "Team news") }
+
+    static func relativeTime(from isoString: String) -> String {
+        let f1 = ISO8601DateFormatter()
+        f1.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let f2 = ISO8601DateFormatter()
+        f2.formatOptions = [.withInternetDateTime]
+        guard let date = f1.date(from: isoString) ?? f2.date(from: isoString) else { return "" }
+        let diff = max(0, Int(Date().timeIntervalSince(date)))
+        if diff < 60 { return pick("ahora", "just now") }
+        let mins = diff / 60
+        if mins < 60 { return pick("hace \(mins) min", "\(mins)m ago") }
+        let hrs = mins / 60
+        if hrs < 24 { return pick("hace \(hrs) h", "\(hrs)h ago") }
+        let days = hrs / 24
+        if days < 7 { return pick("hace \(days) d", "\(days)d ago") }
+        let df = DateFormatter()
+        df.locale = AppLanguage.current.locale
+        df.setLocalizedDateTemplateFromTemplate("MMMd")
+        return df.string(from: date)
+    }
+
+    static func localizeTransaction(_ text: String) -> String {
+        guard AppLanguage.current == .spanish else { return text }
+        let replacements: [(String, String)] = [
+            ("assigned to", "asignado a"),
+            ("released by", "dejado en libertad por"),
+            ("activated by", "activado por"),
+            ("placed on", "colocado en"),
+            ("recalled by", "llamado por"),
+            ("optioned to", "enviado a"),
+            ("selected the contract of", "seleccionó el contrato de"),
+            ("designated for assignment", "designado para asignación"),
+            ("traded", "cambió a"),
+            ("signed", "firmó a"),
+            ("released", "dejado en libertad"),
+        ]
+        var out = text
+        for (pattern, replacement) in replacements {
+            if let range = out.range(of: pattern, options: [.caseInsensitive]) {
+                out.replaceSubrange(range, with: replacement)
+            }
+        }
+        return out
     }
 }

@@ -1,3 +1,4 @@
+import { filterAndPaginateNews, loadCachedNews, VALID_NEWS_CATEGORIES, type NewsFetch } from "./news";
 import {
   authenticateRequest,
   deleteUserAccount,
@@ -93,6 +94,7 @@ export interface RouteDeps {
   mlb?: MlbFetcher;
   appleJwks?: AppleJwksFetcher;
   turnstileFetch?: TurnstileFetch;
+  newsFetch?: NewsFetch;
   nowMs?: () => number;
 }
 
@@ -363,6 +365,65 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
     const user = await requireAuth(request, env.DB);
     await deleteUserAccount(env.DB, user.id);
     return json({ ok: true });
+  }
+
+  if (url.pathname === "/api/news" && read) {
+    const rawTeam = (url.searchParams.get("team") ?? "all").trim().toLowerCase();
+    const rawLeague = url.searchParams.get("league");
+    const rawIncludeLeague = url.searchParams.get("includeLeague");
+    const rawCategory = (url.searchParams.get("category") ?? "all").trim().toLowerCase();
+    const rawLimit = url.searchParams.get("limit");
+    const rawCursor = url.searchParams.get("cursor");
+
+    if (rawLeague != null && rawLeague !== "" && rawLeague !== "0" && rawLeague !== "1") {
+      return finish(errorResponse(400, "league must be 0 or 1"));
+    }
+    if (rawIncludeLeague != null && rawIncludeLeague !== "" && rawIncludeLeague !== "0" && rawIncludeLeague !== "1") {
+      return finish(errorResponse(400, "includeLeague must be 0 or 1"));
+    }
+    if (!VALID_NEWS_CATEGORIES.has(rawCategory)) {
+      return finish(errorResponse(400, "Invalid category"));
+    }
+
+    let team: "all" | "league" | number = "all";
+    if (rawLeague === "1" || rawTeam === "league") {
+      team = "league";
+    } else if (rawTeam !== "all" && rawTeam !== "") {
+      const parsedTeam = Number(rawTeam);
+      if (!Number.isInteger(parsedTeam) || !isLidomTeamId(parsedTeam)) {
+        return finish(errorResponse(400, "team must be 'all', 'league', or a valid LIDOM team ID"));
+      }
+      team = parsedTeam;
+    }
+
+    let limit = 50;
+    if (rawLimit != null && rawLimit !== "") {
+      const parsedLimit = Number(rawLimit);
+      if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 100) {
+        return finish(errorResponse(400, "limit must be an integer between 1 and 100"));
+      }
+      limit = parsedLimit;
+    }
+
+    let offset = 0;
+    if (rawCursor != null && rawCursor !== "") {
+      const parsedCursor = Number(rawCursor);
+      if (!Number.isInteger(parsedCursor) || parsedCursor < 0 || parsedCursor > 10000) {
+        return finish(errorResponse(400, "cursor must be a non-negative integer"));
+      }
+      offset = parsedCursor;
+    }
+
+    const includeLeague = rawIncludeLeague == null || rawIncludeLeague === "" ? true : rawIncludeLeague === "1";
+    const { items } = await loadCachedNews(env, todayAst(), deps.newsFetch ?? fetch);
+    const result = filterAndPaginateNews(items, {
+      team,
+      includeLeague,
+      category: rawCategory,
+      limit,
+      offset,
+    });
+    return finish(withCacheHeaders(json(result), 300));
   }
 
   if (url.pathname === "/api/teams" && read) {

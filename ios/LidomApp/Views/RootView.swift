@@ -2,18 +2,20 @@ import SwiftUI
 
 private enum AppTab: Hashable {
     case scores
+    case news
     case schedule
     case standings
     case teams
-    case settings
 }
 
 struct RootView: View {
     @EnvironmentObject private var preferences: PreferencesStore
     @EnvironmentObject private var auth: AuthStore
+    @EnvironmentObject private var push: PushNotificationManager
     @EnvironmentObject private var liveActivities: LiveActivityManager
     @EnvironmentObject private var narration: NarrationManager
     @State private var selectedTab: AppTab = .scores
+    @State private var showSettings = false
     @State private var presentedNarrationGame: IdentifiableGamePk?
     let api: APIClient
 
@@ -22,6 +24,10 @@ struct RootView: View {
             ScoresView(api: api)
                 .tabItem { Label(L10n.tabScores, systemImage: "baseball.fill") }
                 .tag(AppTab.scores)
+                .adBannerAboveTabBar()
+            NewsView(api: api)
+                .tabItem { Label(L10n.tabNews, systemImage: "newspaper.fill") }
+                .tag(AppTab.news)
                 .adBannerAboveTabBar()
             ScheduleView(api: api)
                 .tabItem { Label(L10n.tabSchedule, systemImage: "calendar") }
@@ -35,10 +41,6 @@ struct RootView: View {
                 .tabItem { Label(L10n.tabTeams, systemImage: "shield.fill") }
                 .tag(AppTab.teams)
                 .adBannerAboveTabBar()
-            SettingsView()
-                .tabItem { Label(L10n.tabSettings, systemImage: "gearshape.fill") }
-                .tag(AppTab.settings)
-                .adBannerAboveTabBar()
         }
         .id(preferences.language)
         .tint(LidomTheme.accent)
@@ -48,7 +50,37 @@ struct RootView: View {
             AdManager.shared.maybePresentInterstitial(from: "tab_switch")
         }
         .onChange(of: preferences.settingsNicknameRequest) { _, _ in
-            selectedTab = .settings
+            showSettings = true
+        }
+        .onChange(of: preferences.openSettingsRequest) { _, _ in
+            showSettings = true
+        }
+        .onChange(of: preferences.pendingNewsTeamId) { _, teamId in
+            if teamId != nil {
+                selectedTab = .news
+            }
+        }
+        .sheet(isPresented: $showSettings) {
+            ZStack(alignment: .topTrailing) {
+                SettingsView()
+                    .environmentObject(preferences)
+                    .environmentObject(auth)
+                    .environmentObject(push)
+                    .environmentObject(liveActivities)
+                    .environmentObject(narration)
+                    .environment(\.locale, preferences.language.locale)
+                Button(L10n.done) {
+                    showSettings = false
+                }
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(Color(hex: "#F5B700"))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(LidomTheme.card, in: Capsule())
+                .overlay(Capsule().stroke(LidomTheme.hairline, lineWidth: 1))
+                .padding(.top, 14)
+                .padding(.trailing, 16)
+            }
         }
         .onChange(of: narration.openGameRequest) { _, gamePk in
             guard let gamePk else { return }

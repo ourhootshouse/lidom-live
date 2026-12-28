@@ -345,3 +345,27 @@ export interface LiveActivityContentState {
   language: "es" | "en";
   updatedAt: number;
 }
+
+export type NewsKind = "article" | "transaction";
+
+export type NewsCategory = "trade" | "roster" | "front_office" | "league" | "game" | "general";
+
+export interface NewsItem {
+  id: string;
+  kind: NewsKind;
+  title: string;
+  snippet: string;
+  source: string;
+  url: string | null;
+  publishedAt: string;
+  teamIds: number[];
+  isLeague: boolean;
+  category: NewsCategory;
+  imageUrl: string | null;
+}
+
+export interface NewsResponse {
+  items: NewsItem[];
+  nextCursor: string | null;
+  total: number;
+}

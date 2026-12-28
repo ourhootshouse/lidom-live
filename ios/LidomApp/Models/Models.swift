@@ -537,3 +537,23 @@ struct UsernameAvailabilityResponse: Codable {
     let username: String?
     let reason: String?
 }
+
+struct NewsItem: Codable, Identifiable, Hashable {
+    let id: String
+    let kind: String
+    let title: String
+    let snippet: String
+    let source: String
+    let url: String?
+    let publishedAt: String
+    let teamIds: [Int]
+    let isLeague: Bool
+    let category: String
+    let imageUrl: String?
+}
+
+struct NewsResponse: Codable {
+    let items: [NewsItem]
+    let nextCursor: String?
+    let total: Int
+}

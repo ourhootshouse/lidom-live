@@ -62,7 +62,7 @@ export function isCommunityPath(pathname: string): boolean {
 export function isPublicReadPath(pathname: string): boolean {
   if (pathname === "/" || pathname === "/api/health" || pathname === "/api/teams") return true;
   if (pathname === "/api/scores" || pathname === "/api/standings" || pathname === "/api/schedule") return true;
-  if (pathname === "/api/mlb-watch") return true;
+  if (pathname === "/api/mlb-watch" || pathname === "/api/news") return true;
   if (isCommunityPath(pathname)) return true;
   if (/^\/api\/games\/[^/]+$/.test(pathname)) return true;
   if (/^\/api\/teams\/[^/]+\/roster$/.test(pathname)) return true;

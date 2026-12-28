@@ -1,6 +1,6 @@
 export type Language = "es" | "en";
 
-export type TabId = "scores" | "schedule" | "standings" | "teams" | "settings";
+export type TabId = "scores" | "news" | "schedule" | "standings" | "teams" | "settings";
 
 export interface Team {
   id: number;
@@ -331,4 +331,27 @@ export interface AuthUser {
   hasApple: boolean;
   favoriteTeamId: number | null;
   createdAt: string;
+}
+
+export type NewsKind = "article" | "transaction";
+export type NewsCategory = "trade" | "roster" | "front_office" | "league" | "game" | "general";
+
+export interface NewsItem {
+  id: string;
+  kind: NewsKind;
+  title: string;
+  snippet: string;
+  source: string;
+  url: string | null;
+  publishedAt: string;
+  teamIds: number[];
+  isLeague: boolean;
+  category: NewsCategory;
+  imageUrl: string | null;
+}
+
+export interface NewsResponse {
+  items: NewsItem[];
+  nextCursor: string | null;
+  total: number;
 }

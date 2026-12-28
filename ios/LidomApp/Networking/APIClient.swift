@@ -234,6 +234,36 @@ final class APIClient {
         return try await get("/api/mlb-watch", query: query)
     }
 
+
+    func fetchNews(
+        team: String = "all",
+        leagueOnly: Bool = false,
+        includeLeague: Bool = true,
+        category: String = "all",
+        limit: Int = 30,
+        cursor: String? = nil
+    ) async throws -> NewsResponse {
+        if useMockData {
+            return NewsResponse(items: [], nextCursor: nil, total: 0)
+        }
+        var query: [String: String] = ["limit": String(limit)]
+        if leagueOnly {
+            query["league"] = "1"
+        } else {
+            query["team"] = team
+            if team != "all" {
+                query["includeLeague"] = includeLeague ? "1" : "0"
+            }
+        }
+        if category != "all" {
+            query["category"] = category
+        }
+        if let cursor, !cursor.isEmpty {
+            query["cursor"] = cursor
+        }
+        return try await get("/api/news", query: query)
+    }
+
     func unregisterLiveActivity(token: String) async throws {
         if useMockData { return }
         try await delete("/api/live-activities", token: token)

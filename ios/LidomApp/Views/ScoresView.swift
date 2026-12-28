@@ -92,39 +92,46 @@ struct ScoresView: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Pelota Invernal")
-                    .font(.largeTitle.weight(.heavy))
+                    .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(LidomTheme.text)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.75)
                 Text("LIDOM scores, live")
                     .font(.subheadline)
                     .foregroundStyle(LidomTheme.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-            .layoutPriority(1)
-            Spacer(minLength: 8)
+            Spacer(minLength: 10)
             Button {
                 showTeamSwitcher = true
             } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     if let team = preferences.favoriteTeam {
-                        TeamCrest(abbreviation: team.abbreviation, teamId: team.id, colorHex: team.primaryColor, size: 26)
+                        TeamCrest(abbreviation: team.abbreviation, teamId: team.id, colorHex: team.primaryColor, size: 22)
                         Text(team.shortName)
-                            .font(.caption.weight(.bold))
+                            .font(.subheadline.weight(.bold))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     } else {
                         Image(systemName: "star")
                         Text("Team")
-                            .font(.caption.weight(.bold))
+                            .font(.subheadline.weight(.bold))
+                            .lineLimit(1)
                     }
                     Image(systemName: "chevron.down")
                         .font(.caption2.weight(.bold))
                 }
                 .foregroundStyle(LidomTheme.text)
                 .padding(.horizontal, 10)
-                .padding(.vertical, 8)
+                .padding(.vertical, 6)
                 .background(LidomTheme.card, in: Capsule())
                 .overlay(Capsule().stroke(LidomTheme.hairline, lineWidth: 1))
+                .fixedSize(horizontal: true, vertical: false)
             }
             .buttonStyle(.plain)
+            .layoutPriority(1)
+            .fixedSize(horizontal: true, vertical: false)
         }
         .padding(.top, 8)
     }
@@ -247,6 +254,8 @@ struct FavoriteHeroCard: View {
             Text(team.shortName)
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             if let row = records[team.id] {
                 Text("\(row.wins)-\(row.losses)")
                     .font(.caption.monospacedDigit().weight(.semibold))
@@ -316,19 +325,25 @@ struct FavoriteTeamSwitcher: View {
                     Text(team.name)
                         .font(.headline)
                         .foregroundStyle(LidomTheme.text)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                     Text(team.locationName ?? "")
                         .font(.subheadline)
                         .foregroundStyle(LidomTheme.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
+                .layoutPriority(1)
                 Spacer(minLength: 8)
                 if selected {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.title3)
                         .foregroundStyle(color)
+                        .fixedSize()
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 14)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 16)
             .background(
                 selected ? color.opacity(0.16) : LidomTheme.card,
                 in: RoundedRectangle(cornerRadius: 18, style: .continuous)

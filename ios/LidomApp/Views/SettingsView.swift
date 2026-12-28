@@ -55,6 +55,8 @@ struct SettingsView: View {
                         Text(team.name)
                             .font(.headline)
                             .foregroundStyle(LidomTheme.text)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 4) {

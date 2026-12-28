@@ -72,9 +72,13 @@ struct OnboardingView: View {
                     Text(team.name)
                         .font(.headline)
                         .foregroundStyle(LidomTheme.text)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                     Text(team.locationName ?? "")
                         .font(.subheadline)
                         .foregroundStyle(LidomTheme.muted)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
                 Spacer(minLength: 8)
                 if selected {

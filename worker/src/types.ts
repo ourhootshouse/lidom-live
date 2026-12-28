@@ -221,9 +221,19 @@ export interface MlbWatchResponse {
   players: MlbWatchPlayer[];
 }
 
+export interface AuthUser {
+  id: string;
+  username: string;
+  email: string | null;
+  hasApple: boolean;
+  favoriteTeamId: number | null;
+  createdAt: string;
+}
+
 export interface GameComment {
   id: number;
   gamePk: number;
+  userId?: string | null;
   nickname: string;
   teamId: number | null;
   body: string;
@@ -239,6 +249,7 @@ export type PickResult = "win" | "loss" | null;
 
 export interface PickemPick {
   deviceId: string;
+  userId?: string | null;
   nickname: string;
   gamePk: number;
   gameDate: string;

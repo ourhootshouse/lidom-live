@@ -312,3 +312,12 @@ export interface RouteState {
   teamId?: number;
   gamePk?: number;
 }
+
+export interface AuthUser {
+  id: string;
+  username: string;
+  email: string | null;
+  hasApple: boolean;
+  favoriteTeamId: number | null;
+  createdAt: string;
+}

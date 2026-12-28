@@ -1,4 +1,6 @@
+import { readSessionToken } from "./prefs";
 import type {
+  AuthUser,
   GameComment,
   GameCommentsResponse,
   GameDetail,
@@ -44,14 +46,23 @@ function assertGamePk(gamePk: number): void {
   }
 }
 
-async function getJson<T>(path: string, query: Record<string, string> = {}): Promise<T> {
+function authHeaders(extra: Record<string, string> = {}, includeAuth = false): Record<string, string> {
+  const headers: Record<string, string> = { Accept: "application/json", ...extra };
+  if (includeAuth) {
+    const token = readSessionToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+async function getJson<T>(path: string, query: Record<string, string> = {}, includeAuth = false): Promise<T> {
   const url = new URL(path, `${API_BASE}/`);
   for (const [key, value] of Object.entries(query)) {
     url.searchParams.set(key, value);
   }
   const response = await fetch(url.toString(), {
     method: "GET",
-    headers: { Accept: "application/json" },
+    headers: authHeaders({}, includeAuth),
   });
   if (!response.ok) {
     throw new ApiError(`HTTP ${response.status}`, response.status);
@@ -138,12 +149,18 @@ export function involvesTeam(game: { away: { id: number }; home: { id: number } 
   return game.away.id === teamId || game.home.id === teamId;
 }
 
-async function postJson<T>(path: string, body: unknown): Promise<T> {
+async function sendJson<T>(
+  method: "POST" | "PATCH" | "DELETE",
+  path: string,
+  body?: unknown,
+  includeAuth = true,
+): Promise<T> {
   const url = new URL(path, `${API_BASE}/`);
+  const hasBody = body !== undefined;
   const response = await fetch(url.toString(), {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(body),
+    method,
+    headers: authHeaders(hasBody ? { "Content-Type": "application/json" } : {}, includeAuth),
+    body: hasBody ? JSON.stringify(body) : undefined,
   });
   if (!response.ok) {
     let msg = `HTTP ${response.status}`;
@@ -158,6 +175,53 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
   return (await response.json()) as T;
 }
 
+export async function checkUsernameAvailable(
+  username: string,
+): Promise<{ available: boolean; username?: string; reason?: string }> {
+  return getJson<{ available: boolean; username?: string; reason?: string }>(
+    "/api/auth/username-available",
+    { username },
+    true,
+  );
+}
+
+export async function registerAccount(input: {
+  email: string;
+  password: string;
+  username: string;
+  favoriteTeamId?: number | null;
+}): Promise<{ ok: boolean; user: AuthUser; sessionToken: string }> {
+  return sendJson("POST", "/api/auth/register", input, false);
+}
+
+export async function loginAccount(input: {
+  email: string;
+  password: string;
+}): Promise<{ ok: boolean; user: AuthUser; sessionToken: string }> {
+  return sendJson("POST", "/api/auth/login", input, false);
+}
+
+export async function fetchMe(): Promise<AuthUser> {
+  const res = await getJson<{ user: AuthUser }>("/api/auth/me", {}, true);
+  return res.user;
+}
+
+export async function updateMe(input: {
+  username?: string;
+  favoriteTeamId?: number | null;
+}): Promise<AuthUser> {
+  const res = await sendJson<{ ok: boolean; user: AuthUser }>("PATCH", "/api/auth/me", input, true);
+  return res.user;
+}
+
+export async function logoutAccount(): Promise<void> {
+  await sendJson("POST", "/api/auth/logout", undefined, true);
+}
+
+export async function deleteAccount(): Promise<void> {
+  await sendJson("DELETE", "/api/auth/account", undefined, true);
+}
+
 export async function fetchComments(gamePk: number, limit = 50): Promise<GameCommentsResponse> {
   assertGamePk(gamePk);
   return getJson<GameCommentsResponse>(`/api/games/${gamePk}/comments`, { limit: String(limit) });
@@ -165,26 +229,26 @@ export async function fetchComments(gamePk: number, limit = 50): Promise<GameCom
 
 export async function postComment(
   gamePk: number,
-  input: { nickname: string; teamId: number | null; body: string },
+  input: { teamId: number | null; body: string },
 ): Promise<GameComment> {
   assertGamePk(gamePk);
-  const res = await postJson<{ ok: boolean; comment: GameComment }>(`/api/games/${gamePk}/comments`, input);
+  const res = await sendJson<{ ok: boolean; comment: GameComment }>("POST", `/api/games/${gamePk}/comments`, input, true);
   return res.comment;
 }
 
-export async function fetchPickem(date: string, deviceId: string): Promise<PickemResponse> {
+export async function fetchPickem(date: string, deviceId?: string): Promise<PickemResponse> {
   assertDate(date, "date");
-  return getJson<PickemResponse>("/api/pickem", { date, deviceId });
+  const query: Record<string, string> = { date };
+  if (!readSessionToken() && deviceId) query.deviceId = deviceId;
+  return getJson<PickemResponse>("/api/pickem", query, true);
 }
 
 export async function submitPick(input: {
-  deviceId: string;
-  nickname: string;
   gamePk: number;
   gameDate: string;
   pickedTeamId: number;
 }): Promise<{ ok: boolean; pick: PickemPick; stats: PickemStats }> {
   assertGamePk(input.gamePk);
   assertDate(input.gameDate, "gameDate");
-  return postJson<{ ok: boolean; pick: PickemPick; stats: PickemStats }>("/api/pickem", input);
+  return sendJson<{ ok: boolean; pick: PickemPick; stats: PickemStats }>("POST", "/api/pickem", input, true);
 }

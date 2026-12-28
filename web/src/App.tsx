@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   fetchGame,
+  fetchMe,
+  updateMe,
   fetchRoster,
   fetchSchedule,
   fetchScores,
@@ -9,20 +11,26 @@ import {
   isLiveGame,
 } from "./api";
 import { Crest } from "./components/Crest";
+import { AuthModal } from "./components/AuthModal";
 import { CalendarSheet, FavoriteTeamPicker } from "./components/Sheets";
 import { addDaysIso, isValidCalendarDate, todayIso } from "./dates";
 import { createL10n } from "./l10n";
 import {
+  readCachedUser,
   readFavoriteTeamId,
   readLanguage,
   readOnboardingComplete,
+  readSessionToken,
+  writeCachedUser,
   writeFavoriteTeamId,
   writeLanguage,
   writeOnboardingComplete,
+  writeSessionToken,
 } from "./prefs";
 import { parseHash, writeHash } from "./route";
 import { FALLBACK_TEAMS } from "./teams";
 import type {
+  AuthUser,
   GameDetail,
   Language,
   RouteState,
@@ -62,6 +70,26 @@ export function App() {
   const [language, setLanguage] = useState<Language>(() => readLanguage());
   const [favoriteTeamId, setFavoriteTeamId] = useState<number | null>(() => readFavoriteTeamId());
   const [onboarded, setOnboarded] = useState(() => readOnboardingComplete());
+  const [authUser, setAuthUser] = useState<AuthUser | null>(() =>
+    readSessionToken() ? readCachedUser<AuthUser>() : null,
+  );
+  const [authOpen, setAuthOpen] = useState(false);
+
+  useEffect(() => {
+    if (!readSessionToken()) return;
+    fetchMe()
+      .then((user) => {
+        setAuthUser(user);
+        writeCachedUser(user);
+      })
+      .catch((err) => {
+        if (err && typeof err === "object" && "status" in err && (err as { status?: number }).status === 401) {
+          writeSessionToken(null);
+          writeCachedUser(null);
+          setAuthUser(null);
+        }
+      });
+  }, []);
   const [route, setRoute] = useState<RouteState>(() => parseHash(window.location.hash));
   const [teams, setTeams] = useState<Team[]>(FALLBACK_TEAMS);
   const [selectedDate, setSelectedDate] = useState(() =>
@@ -263,6 +291,30 @@ export function App() {
     setFavoriteTeamId(teamId);
     writeFavoriteTeamId(teamId);
     setPickerOpen(false);
+    if (readSessionToken()) {
+      updateMe({ favoriteTeamId: teamId })
+        .then((u) => {
+          setAuthUser(u);
+          writeCachedUser(u);
+        })
+        .catch(() => {});
+    }
+  };
+
+  const handleAuthenticated = (user: AuthUser, token: string) => {
+    writeSessionToken(token);
+    writeCachedUser(user);
+    setAuthUser(user);
+    if (user.favoriteTeamId && !favoriteTeamId) {
+      setFavoriteTeamId(user.favoriteTeamId);
+      writeFavoriteTeamId(user.favoriteTeamId);
+    }
+  };
+
+  const handleSignedOut = () => {
+    writeSessionToken(null);
+    writeCachedUser(null);
+    setAuthUser(null);
   };
 
   const openGame = (gamePk: number) => {
@@ -387,6 +439,8 @@ export function App() {
             loading={scoresLoading}
             error={scoresError}
             favoriteTeam={favoriteTeam}
+            authUser={authUser}
+            onOpenAuth={() => setAuthOpen(true)}
             onSelectDate={(date) => {
               setSelectedDate(date);
               navigate({ tab: "scores", date });
@@ -456,7 +510,13 @@ export function App() {
             l10n={l10n}
             language={language}
             favoriteTeam={favoriteTeam}
-            focusNickname={route.focus === "nickname"}
+            authUser={authUser}
+            onOpenAuth={() => setAuthOpen(true)}
+            onUserUpdated={(u) => {
+              setAuthUser(u);
+              writeCachedUser(u);
+            }}
+            onSignedOut={handleSignedOut}
             onLanguage={applyLanguage}
             onOpenPicker={() => setPickerOpen(true)}
           />
@@ -475,6 +535,15 @@ export function App() {
           </button>
         ))}
       </nav>
+
+      {authOpen ? (
+        <AuthModal
+          l10n={l10n}
+          favoriteTeamId={favoriteTeamId}
+          onAuthenticated={handleAuthenticated}
+          onClose={() => setAuthOpen(false)}
+        />
+      ) : null}
 
       {pickerOpen ? (
         <FavoriteTeamPicker
@@ -507,6 +576,8 @@ export function App() {
             previewGame={previewGame}
             loading={detailLoading}
             error={detailError}
+            authUser={authUser}
+            onOpenAuth={() => setAuthOpen(true)}
             onClose={closeGame}
           />
         </>

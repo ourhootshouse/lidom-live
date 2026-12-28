@@ -49,6 +49,8 @@ targets:
       path: LidomApp/LidomApp.entitlements
       properties:
         aps-environment: production
+        com.apple.developer.applesignin:
+          - Default
     info:
       path: LidomApp/Info.plist
       properties:

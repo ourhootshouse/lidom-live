@@ -89,9 +89,10 @@ export async function buildPickemLeaderboard(db: D1Database, limit = 15): Promis
   const all = await listAllPickemPicks(db);
   const byDevice = new Map<string, PickemPick[]>();
   for (const pick of all) {
-    const arr = byDevice.get(pick.deviceId) ?? [];
+    const key = pick.userId ? `user:${pick.userId}` : `device:${pick.deviceId}`;
+    const arr = byDevice.get(key) ?? [];
     arr.push(pick);
-    byDevice.set(pick.deviceId, arr);
+    byDevice.set(key, arr);
   }
 
   const entries: Omit<PickemLeaderboardEntry, "rank">[] = [];

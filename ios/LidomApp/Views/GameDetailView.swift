@@ -3,6 +3,7 @@ import SwiftUI
 struct GameDetailView: View {
     @EnvironmentObject private var preferences: PreferencesStore
     @EnvironmentObject private var liveActivities: LiveActivityManager
+    @EnvironmentObject private var auth: AuthStore
     @StateObject private var model: GameDetailViewModel
     @State private var commentDraft = ""
     @State private var needsNickname = false
@@ -470,37 +471,68 @@ struct GameDetailView: View {
                     .buttonStyle(.plain)
                 }
 
-                NicknameSettingsLink(showCommentHint: needsNickname)
-
-                HStack(spacing: 8) {
-                    TextField(L10n.commentBodyPlaceholder, text: $commentDraft, axis: .vertical)
-                        .lineLimit(1...3)
-                        .padding(10)
-                        .background(LidomTheme.cardAlt, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .foregroundStyle(LidomTheme.text)
-
+                if let user = auth.currentUser {
                     Button {
-                        guard preferences.savedNickname != nil else {
-                            needsNickname = true
-                            return
-                        }
-                        needsNickname = false
-                        let text = commentDraft
-                        Task {
-                            let ok = await model.postComment(body: text, preferences: preferences)
-                            if ok { commentDraft = "" }
-                        }
+                        preferences.requestNicknameSettings()
                     } label: {
-                        Text(L10n.sendComment)
-                            .font(.subheadline.weight(.heavy))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                            .background(LidomTheme.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        HStack(spacing: 6) {
+                            Image(systemName: "person.crop.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(Color(hex: "#34D399"))
+                            Text(L10n.commentingAs(user.username))
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(LidomTheme.muted)
+                            Spacer()
+                            Text(L10n.editNickname)
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(LidomTheme.accent)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(LidomTheme.cardAlt, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                     .buttonStyle(.plain)
-                    .disabled(model.isPostingComment || commentDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .opacity(model.isPostingComment || commentDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1)
+
+                    HStack(spacing: 8) {
+                        TextField(L10n.commentBodyPlaceholder, text: $commentDraft, axis: .vertical)
+                            .lineLimit(1...3)
+                            .padding(10)
+                            .background(LidomTheme.cardAlt, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .foregroundStyle(LidomTheme.text)
+
+                        Button {
+                            let text = commentDraft
+                            Task {
+                                let ok = await model.postComment(body: text, preferences: preferences)
+                                if ok { commentDraft = "" }
+                            }
+                        } label: {
+                            Text(L10n.sendComment)
+                                .font(.subheadline.weight(.heavy))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 10)
+                                .background(LidomTheme.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(model.isPostingComment || commentDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .opacity(model.isPostingComment || commentDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1)
+                    }
+                } else {
+                    Button {
+                        auth.showAuthSheet = true
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "person.badge.plus")
+                            Text(L10n.signInToComment)
+                                .font(.subheadline.weight(.heavy))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(LidomTheme.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
                 }
 
                 if let commentError = model.commentError {

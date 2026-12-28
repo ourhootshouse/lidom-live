@@ -7,9 +7,8 @@ import { GameCard, StatusPill } from "../components/GameCard";
 import { dateStrip, localTime, todayIso } from "../dates";
 import type { L10n } from "../l10n";
 import { teamColor, withAlpha } from "../teams";
-import { NicknameSettingsLink } from "../components/NicknameLink";
-import { getOrCreateDeviceId, savedNickname } from "../prefs";
-import type { PickemLeaderboardEntry, PickemPick, PickemStats, ScoreGame, StandingRow, Team } from "../types";
+import { getOrCreateDeviceId } from "../prefs";
+import type { AuthUser, PickemLeaderboardEntry, PickemPick, PickemStats, ScoreGame, StandingRow, Team } from "../types";
 
 interface ScoresViewProps {
   l10n: L10n;
@@ -19,6 +18,8 @@ interface ScoresViewProps {
   loading: boolean;
   error: string | null;
   favoriteTeam: Team | null;
+  authUser: AuthUser | null;
+  onOpenAuth: () => void;
   onSelectDate: (date: string) => void;
   onOpenCalendar: () => void;
   onOpenGame: (gamePk: number) => void;
@@ -32,6 +33,8 @@ export function ScoresView({
   loading,
   error,
   favoriteTeam,
+  authUser,
+  onOpenAuth,
   onSelectDate,
   onOpenCalendar,
   onOpenGame,
@@ -66,17 +69,17 @@ export function ScoresView({
     return () => {
       cancelled = true;
     };
-  }, [selectedDate]);
+  }, [selectedDate, authUser?.id]);
 
   async function handlePick(game: ScoreGame, teamId: number) {
     if (isLiveGame(game) || isFinalGame(game)) return;
+    if (!authUser) {
+      onOpenAuth();
+      return;
+    }
     setPickError(null);
-    const deviceId = getOrCreateDeviceId();
-    const effectiveNick = savedNickname() || "FanRD";
     try {
       const res = await submitPick({
-        deviceId,
-        nickname: effectiveNick,
         gamePk: game.gamePk,
         gameDate: selectedDate,
         pickedTeamId: teamId,
@@ -127,7 +130,18 @@ export function ScoresView({
               <strong>.{String(Math.round(pickStats.winPct * 1000)).padStart(3, "0")}</strong>
             </div>
           </div>
-          <NicknameSettingsLink l10n={l10n} />
+          {authUser ? (
+            <a href="#/settings" className="nickname-link">
+              <span className="muted" style={{ fontSize: 12 }}>
+                {l10n.playingAs} <strong style={{ color: "var(--text)" }}>@{authUser.username}</strong>
+              </span>
+              <span className="faint" style={{ fontSize: 12 }}>{l10n.editNickname} ›</span>
+            </a>
+          ) : (
+            <button type="button" className="primary-btn" onClick={onOpenAuth}>
+              {l10n.signInToPick}
+            </button>
+          )}
           {pickError ? <p className="error" style={{ margin: 0 }}>{pickError}</p> : null}
           <div>
             <div className="group-label" style={{ marginBottom: 6 }}>{l10n.leaderboardTitle.toUpperCase()}</div>

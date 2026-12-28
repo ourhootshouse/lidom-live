@@ -1,9 +1,17 @@
+import AuthenticationServices
 import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var preferences: PreferencesStore
     @EnvironmentObject private var push: PushNotificationManager
     @EnvironmentObject private var liveActivities: LiveActivityManager
+    @EnvironmentObject private var auth: AuthStore
+    @State private var usernameDraft: String = ""
+    @State private var usernameAvailability: UsernameAvailabilityResponse?
+    @State private var checkingUsername = false
+    @State private var usernameCheckTask: Task<Void, Never>?
+    @State private var usernameSaved = false
+    @State private var showDeleteConfirm = false
     @ObservedObject private var ads = AdManager.shared
     @State private var showTeamPicker = false
     @FocusState private var nicknameFocused: Bool
@@ -18,7 +26,7 @@ struct SettingsView: View {
                         .foregroundStyle(LidomTheme.text)
                         .padding(.top, 8)
 
-                    profileCard
+                    accountCard
                         .id("nickname-profile")
                     languageCard
                     favoriteCard
@@ -42,12 +50,31 @@ struct SettingsView: View {
                 OnboardingView(teams: MockData.teams) { team in
                     preferences.favoriteTeamId = team.id
                     showTeamPicker = false
-                    Task { await push.syncRegistration() }
+                    Task {
+                        await push.syncRegistration()
+                        await auth.syncFavoriteTeam(team.id, preferences: preferences)
+                    }
                 }
                 .environmentObject(preferences)
                 .environment(\.locale, preferences.language.locale)
             }
-            .task { await push.refreshStatus() }
+            .task {
+                await push.refreshStatus()
+                usernameDraft = auth.currentUser?.username ?? ""
+            }
+            .onChange(of: auth.currentUser) { _, newUser in
+                usernameDraft = newUser?.username ?? ""
+                usernameAvailability = nil
+                usernameSaved = false
+            }
+            .alert(L10n.deleteAccountTitle, isPresented: $showDeleteConfirm) {
+                Button(L10n.cancel, role: .cancel) {}
+                Button(L10n.confirmDelete, role: .destructive) {
+                    Task { _ = await auth.deleteAccount(preferences: preferences) }
+                }
+            } message: {
+                Text(L10n.deleteAccountWarning)
+            }
             .onChange(of: preferences.alertGameStart) { _, _ in Task { await push.syncRegistration() } }
             .onChange(of: preferences.alertScoreChanges) { _, _ in Task { await push.syncRegistration() } }
             .onChange(of: preferences.alertFinalScore) { _, _ in Task { await push.syncRegistration() } }
@@ -63,40 +90,202 @@ struct SettingsView: View {
         }
     }
 
-    private var profileCard: some View {
-        let trimmedCount = preferences.nickname.trimmingCharacters(in: .whitespacesAndNewlines).count
-        let tooShort = trimmedCount > 0 && trimmedCount < PreferencesStore.nicknameMinLength
-        return VStack(alignment: .leading, spacing: 10) {
-            Text(L10n.profileTitle)
-                .font(.headline)
-                .foregroundStyle(LidomTheme.text)
-            Text(L10n.nicknameLabel)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(LidomTheme.muted)
-            TextField(L10n.commentNicknamePlaceholder, text: $preferences.nickname)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .focused($nicknameFocused)
-                .submitLabel(.done)
-                .padding(10)
-                .background(LidomTheme.cardAlt, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(nicknameFocused ? Color(hex: "#F5B700") : Color.clear, lineWidth: 1.5)
-                )
-                .foregroundStyle(LidomTheme.text)
-                .onChange(of: preferences.nickname) { _, newValue in
-                    if newValue.count > PreferencesStore.nicknameMaxLength {
-                        preferences.nickname = String(newValue.prefix(PreferencesStore.nicknameMaxLength))
+    private var accountCard: some View {
+        let cleanedDraft: String = {
+            let trimmed = usernameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.hasPrefix("@") ? String(trimmed.dropFirst()).trimmingCharacters(in: .whitespacesAndNewlines) : trimmed
+        }()
+        let changed = auth.currentUser != nil && !cleanedDraft.isEmpty && cleanedDraft != auth.currentUser?.username
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(L10n.accountTitle)
+                    .font(.headline)
+                    .foregroundStyle(LidomTheme.text)
+                Spacer()
+                if let user = auth.currentUser {
+                    Text("@\(user.username)")
+                        .font(.caption.weight(.heavy))
+                        .foregroundStyle(Color(hex: "#34D399"))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color(hex: "#34D399").opacity(0.16), in: Capsule())
+                }
+            }
+
+            if let user = auth.currentUser {
+                HStack(spacing: 8) {
+                    if user.hasApple {
+                        Label("Apple ID", systemImage: "apple.logo")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(LidomTheme.muted)
+                    }
+                    if let email = user.email, !email.isEmpty {
+                        Text(email)
+                            .font(.caption)
+                            .foregroundStyle(LidomTheme.faint)
+                            .lineLimit(1)
                     }
                 }
-            Text(tooShort ? "\(L10n.nicknameTooShort) \(L10n.nicknameHelp)" : L10n.nicknameHelp)
-                .font(.footnote)
-                .foregroundStyle(tooShort ? LidomTheme.warning : LidomTheme.faint)
+
+                Text(L10n.usernameLabel)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(LidomTheme.muted)
+
+                HStack(spacing: 8) {
+                    TextField("ElTigreRD", text: $usernameDraft)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($nicknameFocused)
+                        .submitLabel(.done)
+                        .padding(10)
+                        .background(LidomTheme.cardAlt, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(nicknameFocused ? Color(hex: "#F5B700") : Color.clear, lineWidth: 1.5)
+                        )
+                        .foregroundStyle(LidomTheme.text)
+                        .onChange(of: usernameDraft) { _, newValue in
+                            if newValue.count > 21 {
+                                usernameDraft = String(newValue.prefix(21))
+                            }
+                            usernameSaved = false
+                            scheduleSettingsUsernameCheck(current: user.username)
+                        }
+
+                    Button {
+                        Task {
+                            let ok = await auth.updateUsername(cleanedDraft, preferences: preferences)
+                            if ok { usernameSaved = true }
+                        }
+                    } label: {
+                        Text(L10n.saveUsername)
+                            .font(.caption.weight(.heavy))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                            .background(LidomTheme.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(auth.isBusy || !changed || cleanedDraft.count < 3 || usernameAvailability?.available == false)
+                    .opacity(auth.isBusy || !changed || cleanedDraft.count < 3 || usernameAvailability?.available == false ? 0.45 : 1)
+                }
+
+                if usernameSaved {
+                    Text("✓ \(L10n.saved)")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(Color(hex: "#34D399"))
+                } else if checkingUsername {
+                    Text("...")
+                        .font(.caption)
+                        .foregroundStyle(LidomTheme.faint)
+                } else if let res = usernameAvailability {
+                    Text(res.available ? "✓ @\(cleanedDraft) · \(L10n.usernameAvailable)" : "✕ \(res.reason ?? L10n.usernameTaken)")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(res.available ? Color(hex: "#34D399") : LidomTheme.warning)
+                } else {
+                    Text(L10n.usernameHint)
+                        .font(.caption)
+                        .foregroundStyle(LidomTheme.faint)
+                }
+
+                if let error = auth.errorMessage {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(LidomTheme.warning)
+                }
+
+                HStack(spacing: 10) {
+                    Button {
+                        Task { await auth.signOut(preferences: preferences) }
+                    } label: {
+                        Text(L10n.signOut)
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(LidomTheme.text)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(LidomTheme.cardAlt, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        showDeleteConfirm = true
+                    } label: {
+                        Text(L10n.deleteAccount)
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(Color(hex: "#F87171"))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(Color(hex: "#F87171").opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.top, 2)
+            } else {
+                Text(L10n.accountGuestDesc)
+                    .font(.footnote)
+                    .foregroundStyle(LidomTheme.muted)
+
+                SignInWithAppleButton(.continue) { request in
+                    request.requestedScopes = [.email]
+                } onCompletion: { result in
+                    Task {
+                        let ok = await auth.handleAppleAuthorization(result, preferences: preferences)
+                        if ok && auth.needsUsernameSetup {
+                            auth.showAuthSheet = true
+                        }
+                    }
+                }
+                .signInWithAppleButtonStyle(.white)
+                .frame(height: 46)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .disabled(auth.isBusy)
+
+                Button {
+                    auth.showAuthSheet = true
+                } label: {
+                    HStack {
+                        Image(systemName: "envelope.fill")
+                        Text(L10n.signInWithEmail)
+                            .font(.subheadline.weight(.bold))
+                    }
+                    .foregroundStyle(LidomTheme.text)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(LidomTheme.cardAlt, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+                .buttonStyle(.plain)
+
+                if let error = auth.errorMessage {
+                    Text(error)
+                        .font(.footnote)
+                        .foregroundStyle(LidomTheme.warning)
+                }
+            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .lidomCard()
+    }
+
+    private func scheduleSettingsUsernameCheck(current: String) {
+        usernameCheckTask?.cancel()
+        let trimmed = usernameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let candidate = trimmed.hasPrefix("@") ? String(trimmed.dropFirst()).trimmingCharacters(in: .whitespacesAndNewlines) : trimmed
+        guard candidate.count >= 3, candidate.lowercased() != current.lowercased() else {
+            usernameAvailability = nil
+            checkingUsername = false
+            return
+        }
+        checkingUsername = true
+        usernameCheckTask = Task {
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard !Task.isCancelled else { return }
+            let res = await auth.checkUsername(candidate, preferences: preferences)
+            guard !Task.isCancelled else { return }
+            usernameAvailability = res
+            checkingUsername = false
+        }
     }
 
     private var languageCard: some View {

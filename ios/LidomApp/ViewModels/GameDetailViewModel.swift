@@ -73,7 +73,6 @@ final class GameDetailViewModel: ObservableObject {
         do {
             let created = try await api.postComment(
                 gamePk: gamePk,
-                nickname: preferences.effectiveNickname,
                 teamId: preferences.favoriteTeamId,
                 body: trimmedBody
             )

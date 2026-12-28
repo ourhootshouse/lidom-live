@@ -1,11 +1,12 @@
 import { json } from "./http";
 
-export type RateLimitKind = "read" | "write" | "comment";
+export type RateLimitKind = "read" | "write" | "comment" | "auth";
 
 export const RATE_LIMIT_WINDOW_MS = 60_000;
 export const READ_RATE_LIMIT = 120;
 export const WRITE_RATE_LIMIT = 20;
 export const COMMENT_RATE_LIMIT = 10;
+export const AUTH_RATE_LIMIT = 10;
 
 const initializedDbs = new WeakSet<D1Database>();
 
@@ -35,6 +36,7 @@ export function clientIp(request: Request): string {
 }
 
 function limitForKind(kind: RateLimitKind): number {
+  if (kind === "auth") return AUTH_RATE_LIMIT;
   if (kind === "comment") return COMMENT_RATE_LIMIT;
   if (kind === "write") return WRITE_RATE_LIMIT;
   return READ_RATE_LIMIT;

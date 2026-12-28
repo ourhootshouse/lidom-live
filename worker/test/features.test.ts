@@ -6,6 +6,20 @@ import { testEnv } from "./helpers";
 
 const ctx = {} as ExecutionContext;
 
+async function createTestToken(env: ReturnType<typeof testEnv>, username: string, email: string, ip = "198.51.100.1"): Promise<string> {
+  const res = await handleApi(
+    new Request("https://lidom.test/api/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "CF-Connecting-IP": ip },
+      body: JSON.stringify({ email, password: "Password123!", username, favoriteTeamId: 672 }),
+    }),
+    env,
+  );
+  expect(res.status).toBe(201);
+  const data = (await res.json()) as { sessionToken: string };
+  return data.sessionToken;
+}
+
 function sampleSchedule(games: Array<{ gamePk: number; abstractState: string; awayId: number; homeId: number; awayScore?: number; homeScore?: number }>) {
   return {
     dates: [
@@ -33,12 +47,16 @@ function sampleSchedule(games: Array<{ gamePk: number; abstractState: string; aw
 describe("game-thread comments", () => {
   it("creates, filters profanity, and lists comments for a game", async () => {
     const env = testEnv();
+    const token = await createTestToken(env, "ElTigreRD", "tigre@example.com", "198.51.100.4");
     const post = await worker.fetch(
       new Request("https://lidom.test/api/games/876312/comments", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.5" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+          "CF-Connecting-IP": "198.51.100.5",
+        },
         body: JSON.stringify({
-          nickname: "ElTigreRD",
           teamId: 672,
           body: "Coño que jonrón del Licey!",
         }),
@@ -65,23 +83,32 @@ describe("game-thread comments", () => {
 
   it("enforces validation and 10/min comment rate limit", async () => {
     const env = testEnv();
-    const badNick = await handleApi(
+    const token = await createTestToken(env, "FanRD", "fanrd@example.com", "198.51.100.8");
+    const emptyBody = await handleApi(
       new Request("https://lidom.test/api/games/876312/comments", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.9" },
-        body: JSON.stringify({ nickname: "A", body: "Hola" }),
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+          "CF-Connecting-IP": "198.51.100.9",
+        },
+        body: JSON.stringify({ body: "   " }),
       }),
       env,
     );
-    expect(badNick.status).toBe(400);
+    expect(emptyBody.status).toBe(400);
 
     let last = new Response();
     for (let i = 0; i < COMMENT_RATE_LIMIT + 1; i += 1) {
       last = await handleApi(
         new Request("https://lidom.test/api/games/876312/comments", {
           method: "POST",
-          headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.11" },
-          body: JSON.stringify({ nickname: "FanRD", body: `Comentario ${i}` }),
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+            "CF-Connecting-IP": "198.51.100.11",
+          },
+          body: JSON.stringify({ body: `Comentario ${i}` }),
         }),
         env,
       );
@@ -93,6 +120,7 @@ describe("game-thread comments", () => {
 describe("daily pickem & streaks", () => {
   it("accepts scheduled picks, rejects live/final games, and lazily grades picks + leaderboard", async () => {
     const env = testEnv();
+    const token = await createTestToken(env, "JoshuaRD", "joshua@example.com", "198.51.100.20");
     const preSchedule = sampleSchedule([
       { gamePk: 900101, abstractState: "Preview", awayId: 672, homeId: 671 },
       { gamePk: 900102, abstractState: "Live", awayId: 667, homeId: 670, awayScore: 2, homeScore: 1 },
@@ -101,10 +129,8 @@ describe("daily pickem & streaks", () => {
     const okPick = await handleApi(
       new Request("https://lidom.test/api/pickem", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          deviceId: "device-alpha-001",
-          nickname: "JoshuaRD",
           gamePk: 900101,
           gameDate: "2026-12-27",
           pickedTeamId: 672,
@@ -118,10 +144,8 @@ describe("daily pickem & streaks", () => {
     const lockedPick = await handleApi(
       new Request("https://lidom.test/api/pickem", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          deviceId: "device-alpha-001",
-          nickname: "JoshuaRD",
           gamePk: 900102,
           gameDate: "2026-12-27",
           pickedTeamId: 667,
@@ -139,7 +163,9 @@ describe("daily pickem & streaks", () => {
     ]);
 
     const getRes = await handleApi(
-      new Request("https://lidom.test/api/pickem?date=2026-12-27&deviceId=device-alpha-001"),
+      new Request("https://lidom.test/api/pickem?date=2026-12-27", {
+        headers: { Authorization: `Bearer ${token}` },
+      }),
       env,
       { mlb: async () => finalSchedule },
     );

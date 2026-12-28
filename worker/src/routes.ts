@@ -1,11 +1,25 @@
+import {
+  authenticateRequest,
+  deleteUserAccount,
+  extractBearerToken,
+  isUsernameAvailable,
+  loginWithEmail,
+  registerWithEmail,
+  requireAuth,
+  revokeSession,
+  signInWithApple,
+  updateUserProfile,
+  type AppleJwksFetcher,
+} from "./auth";
 import { cachedJson } from "./cache";
-import { hashIp, validateCommentBody, validateNickname, validateOptionalTeamId } from "./comments";
+import { hashIp, validateCommentBody, validateOptionalTeamId } from "./comments";
 import {
   deleteDevice,
   deleteLiveActivity,
   insertGameComment,
   listGameComments,
   listPicksForDevice,
+  listPicksForUser,
   upsertDevice,
   upsertLiveActivity,
   upsertPickemPick,
@@ -50,6 +64,7 @@ import { isLidomTeamId, LIDOM_TEAMS } from "./teams";
 
 export interface RouteDeps {
   mlb?: MlbFetcher;
+  appleJwks?: AppleJwksFetcher;
 }
 
 function seasonParam(url: URL, env: AppEnv): string | Response {
@@ -118,12 +133,24 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
   }
 
   const isCommentPost = request.method === "POST" && /^\/api\/games\/[^/]+\/comments$/.test(url.pathname);
-  if (read || request.method === "POST" || request.method === "DELETE") {
-    const kind = isCommentPost
-      ? "comment"
-      : isWritePath(url.pathname) || request.method === "POST" || request.method === "DELETE"
-        ? "write"
-        : "read";
+  const isStrictAuth =
+    request.method === "POST" &&
+    (url.pathname === "/api/auth/login" ||
+      url.pathname === "/api/auth/register" ||
+      url.pathname === "/api/auth/apple");
+  const isUsernameCheck = read && url.pathname === "/api/auth/username-available";
+  if (read || request.method === "POST" || request.method === "PATCH" || request.method === "DELETE") {
+    const kind = isStrictAuth
+      ? "auth"
+      : isCommentPost
+        ? "comment"
+        : isUsernameCheck ||
+            isWritePath(url.pathname) ||
+            request.method === "POST" ||
+            request.method === "PATCH" ||
+            request.method === "DELETE"
+          ? "write"
+          : "read";
     const limited = await enforceRateLimit(env.DB, request, kind);
     if (limited) return finish(limited);
   }
@@ -137,6 +164,84 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
         time: new Date().toISOString(),
       }),
     );
+  }
+
+  // Optional User Accounts & Unique @username Auth
+  if (url.pathname === "/api/auth/username-available" && read) {
+    const username = url.searchParams.get("username") ?? "";
+    const current = await authenticateRequest(request, env.DB);
+    const result = await isUsernameAvailable(env.DB, username, current?.id);
+    return finish(json(result));
+  }
+
+  if (url.pathname === "/api/auth/register" && request.method === "POST") {
+    const body = await readJson<{
+      email?: unknown;
+      password?: unknown;
+      username?: unknown;
+      favoriteTeamId?: unknown;
+    }>(request);
+    const result = await registerWithEmail(env.DB, {
+      email: body.email,
+      password: body.password,
+      username: body.username,
+      favoriteTeamId: body.favoriteTeamId,
+    });
+    return json({ ok: true, ...result }, { status: 201 });
+  }
+
+  if (url.pathname === "/api/auth/login" && request.method === "POST") {
+    const body = await readJson<{ email?: unknown; password?: unknown }>(request);
+    const result = await loginWithEmail(env.DB, { email: body.email, password: body.password });
+    return json({ ok: true, ...result });
+  }
+
+  if (url.pathname === "/api/auth/apple" && request.method === "POST") {
+    const body = await readJson<{
+      identityToken?: unknown;
+      username?: unknown;
+      favoriteTeamId?: unknown;
+    }>(request, 8192);
+    const result = await signInWithApple(
+      env.DB,
+      {
+        identityToken: body.identityToken,
+        username: body.username,
+        favoriteTeamId: body.favoriteTeamId,
+      },
+      deps.appleJwks,
+    );
+    return json({ ok: true, ...result });
+  }
+
+  if (url.pathname === "/api/auth/me") {
+    if (read) {
+      const user = await requireAuth(request, env.DB);
+      return finish(json({ user }));
+    }
+    if (request.method === "PATCH") {
+      const user = await requireAuth(request, env.DB);
+      const body = await readJson<{ username?: unknown; favoriteTeamId?: unknown }>(request);
+      const updated = await updateUserProfile(env.DB, user, {
+        username: body.username,
+        favoriteTeamId: body.favoriteTeamId,
+      });
+      return json({ ok: true, user: updated });
+    }
+  }
+
+  if (url.pathname === "/api/auth/logout" && request.method === "POST") {
+    const token = extractBearerToken(request);
+    if (token) {
+      await revokeSession(env.DB, token);
+    }
+    return json({ ok: true });
+  }
+
+  if (url.pathname === "/api/auth/account" && request.method === "DELETE") {
+    const user = await requireAuth(request, env.DB);
+    await deleteUserAccount(env.DB, user.id);
+    return json({ ok: true });
   }
 
   if (url.pathname === "/api/teams" && read) {
@@ -190,14 +295,16 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
     }
 
     if (request.method === "POST") {
-      const body = await readJson<{ nickname?: unknown; body?: unknown; teamId?: unknown }>(request);
-      const nickname = validateNickname(body.nickname);
+      const user = await requireAuth(request, env.DB);
+      const body = await readJson<{ body?: unknown; teamId?: unknown }>(request);
       const text = validateCommentBody(body.body);
-      const teamId = validateOptionalTeamId(body.teamId);
+      const teamId =
+        body.teamId !== undefined ? validateOptionalTeamId(body.teamId) : user.favoriteTeamId;
       const ipHash = await hashIp(clientIp(request));
       const comment = await insertGameComment(env.DB, {
         gamePk,
-        nickname,
+        userId: user.id,
+        nickname: user.username,
         teamId,
         body: text,
         ipHash,
@@ -309,26 +416,26 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
       }
 
       await gradePendingPicks(env, mlb, todayAst());
-      const allDevicePicks = deviceId ? await listPicksForDevice(env.DB, deviceId) : [];
-      const datePicks = allDevicePicks.filter((pick) => pick.gameDate === date);
-      const stats = computeStatsFromPicks(allDevicePicks);
+      const user = await authenticateRequest(request, env.DB);
+      const allUserPicks = user
+        ? await listPicksForUser(env.DB, user.id)
+        : deviceId
+          ? await listPicksForDevice(env.DB, deviceId)
+          : [];
+      const datePicks = allUserPicks.filter((pick) => pick.gameDate === date);
+      const stats = computeStatsFromPicks(allUserPicks);
       const leaderboard = await buildPickemLeaderboard(env.DB, 15);
       return finish(json({ date, picks: datePicks, stats, leaderboard }));
     }
 
     if (request.method === "POST") {
+      const user = await requireAuth(request, env.DB);
       const body = await readJson<{
-        deviceId?: unknown;
-        nickname?: unknown;
         gamePk?: unknown;
         gameDate?: unknown;
         pickedTeamId?: unknown;
       }>(request);
 
-      if (!isValidDeviceId(body.deviceId)) {
-        return errorResponse(400, "deviceId must be 8 to 64 alphanumeric, dash, or underscore characters");
-      }
-      const nickname = validateNickname(body.nickname);
       const gamePk = parseGamePk(body.gamePk);
       if (gamePk == null) return errorResponse(400, "gamePk must be a positive integer with at most 10 digits");
       const gameDate = typeof body.gameDate === "string" ? body.gameDate : null;
@@ -356,14 +463,15 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
       }
 
       const pick = await upsertPickemPick(env.DB, {
-        deviceId: body.deviceId,
-        nickname,
+        deviceId: `usr_${user.id}`,
+        userId: user.id,
+        nickname: user.username,
         gamePk,
         gameDate,
         pickedTeamId,
       });
-      const allDevicePicks = await listPicksForDevice(env.DB, body.deviceId);
-      const stats = computeStatsFromPicks(allDevicePicks);
+      const allUserPicks = await listPicksForUser(env.DB, user.id);
+      const stats = computeStatsFromPicks(allUserPicks);
       return json({ ok: true, pick, stats });
     }
   }

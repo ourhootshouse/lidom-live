@@ -451,3 +451,37 @@ extension ScoreGame {
         away.id == teamId || home.id == teamId
     }
 }
+
+
+// MARK: - User Accounts & Auth
+
+struct AuthUser: Codable, Equatable, Identifiable {
+    let id: String
+    let username: String
+    let email: String?
+    let hasApple: Bool
+    let favoriteTeamId: Int?
+    let createdAt: String
+}
+
+struct AuthSessionResponse: Codable {
+    let ok: Bool
+    let user: AuthUser
+    let sessionToken: String
+    let needsUsername: Bool?
+}
+
+struct AuthMeResponse: Codable {
+    let user: AuthUser
+}
+
+struct AuthUpdateResponse: Codable {
+    let ok: Bool
+    let user: AuthUser
+}
+
+struct UsernameAvailabilityResponse: Codable {
+    let available: Bool
+    let username: String?
+    let reason: String?
+}

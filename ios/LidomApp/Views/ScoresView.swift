@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ScoresView: View {
     @EnvironmentObject private var preferences: PreferencesStore
+    @EnvironmentObject private var auth: AuthStore
     @EnvironmentObject private var liveActivities: LiveActivityManager
     @EnvironmentObject private var push: PushNotificationManager
     @StateObject private var model: ScoresViewModel
@@ -123,6 +124,11 @@ struct ScoresView: View {
                     await pickem.load(date: DateFormatting.isoDay.string(from: newDate), preferences: preferences)
                 }
             }
+            .onChange(of: auth.currentUser?.id) { _, _ in
+                Task {
+                    await pickem.load(date: DateFormatting.isoDay.string(from: model.selectedDate), preferences: preferences)
+                }
+            }
             .sheet(isPresented: $showPickemSheet) {
                 PickemSheetView(
                     pickem: pickem,
@@ -130,6 +136,7 @@ struct ScoresView: View {
                     games: model.games
                 )
                 .environmentObject(preferences)
+                .environmentObject(auth)
             }
             .sheet(isPresented: $showTeamSwitcher) {
                 FavoriteTeamSwitcher(selectedTeamId: preferences.favoriteTeamId) { team in

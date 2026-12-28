@@ -417,6 +417,56 @@ enum L10n {
 
     static var done: String { pick("Listo", "Done") }
 
+    // MARK: - User Accounts & Auth
+    static var accountTitle: String { pick("Cuenta", "Account") }
+    static var accountGuestDesc: String {
+        pick(
+            "Opcional: crea tu @usuario único para comentar en los juegos y sincronizar tu Pick'Em entre iPhone y web.",
+            "Optional: claim a unique @username to post game comments and sync your Pick'Em across iPhone and web."
+        )
+    }
+    static var signInWithEmail: String { pick("Iniciar sesión con correo", "Sign in with Email") }
+    static var signIn: String { pick("Iniciar sesión", "Sign In") }
+    static var signUp: String { pick("Crear cuenta", "Create Account") }
+    static var signOut: String { pick("Cerrar sesión", "Sign Out") }
+    static var deleteAccount: String { pick("Eliminar cuenta", "Delete Account") }
+    static var deleteAccountTitle: String { pick("¿Eliminar tu cuenta?", "Delete your account?") }
+    static var deleteAccountWarning: String {
+        pick(
+            "Esta acción es permanente y eliminará tu perfil, tus comentarios y tus picks de Pick'Em.",
+            "This action is permanent and will delete your profile, comments, and Pick'Em history."
+        )
+    }
+    static var confirmDelete: String { pick("Eliminar definitivamente", "Delete permanently") }
+    static var cancel: String { pick("Cancelar", "Cancel") }
+    static var emailLabel: String { pick("Correo electrónico", "Email") }
+    static var passwordLabel: String { pick("Contraseña (mín. 8 caracteres)", "Password (min 8 chars)") }
+    static var usernameLabel: String { pick("Usuario único", "Unique @username") }
+    static var usernameHint: String { pick("3–20 letras, números o guion bajo", "3–20 letters, numbers, or underscores") }
+    static var usernameAvailable: String { pick("Disponible", "Available") }
+    static var usernameTaken: String { pick("No disponible", "Unavailable") }
+    static var pickYourUsername: String { pick("Elige tu @usuario", "Pick your @username") }
+    static var pickYourUsernameDesc: String {
+        pick(
+            "Este será tu identificador único en Comentarios y en la Tabla de Líderes.",
+            "This will be your unique handle in Comments and on the Pick'Em Leaderboard."
+        )
+    }
+    static var saveUsername: String { pick("Guardar usuario", "Save username") }
+    static var saved: String { pick("Guardado", "Saved") }
+    static var signInToComment: String { pick("Inicia sesión para comentar", "Sign in to comment") }
+    static var signInToPick: String { pick("Inicia sesión para jugar Pick'Em", "Sign in to play Pick'Em") }
+    static func commentingAs(_ username: String) -> String {
+        pick("Comentando como @\(username)", "Commenting as @\(username)")
+    }
+    static func playingAs(_ username: String) -> String {
+        pick("Jugando como @\(username)", "Playing as @\(username)")
+    }
+    static var appleSignInFailed: String {
+        pick("No se pudo completar el inicio con Apple.", "Could not complete Sign in with Apple.")
+    }
+    static var orDivider: String { pick("o con correo", "or with email") }
+
     // MARK: - MLB Watch
     static var mlbOnlyFilter: String { pick("Solo MLB", "MLB Only") }
     static func mlbPlayersCount(_ count: Int) -> String {

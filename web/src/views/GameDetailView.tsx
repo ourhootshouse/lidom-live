@@ -5,10 +5,9 @@ import { Crest } from "../components/Crest";
 import { StatusPill } from "../components/GameCard";
 import { localTime, mediumDate } from "../dates";
 import type { L10n } from "../l10n";
-import { NicknameSettingsLink } from "../components/NicknameLink";
-import { readFavoriteTeamId, savedNickname } from "../prefs";
+import { readFavoriteTeamId } from "../prefs";
 import { identityFor, teamColor } from "../teams";
-import type { BoxscoreTeam, GameComment, GameDetail, PlayByPlayItem, ScoreGame } from "../types";
+import type { AuthUser, BoxscoreTeam, GameComment, GameDetail, PlayByPlayItem, ScoreGame } from "../types";
 
 
 interface GameDetailViewProps {
@@ -17,10 +16,12 @@ interface GameDetailViewProps {
   previewGame: ScoreGame | null;
   loading: boolean;
   error: string | null;
+  authUser: AuthUser | null;
+  onOpenAuth: () => void;
   onClose: () => void;
 }
 
-export function GameDetailView({ l10n, detail, previewGame, loading, error, onClose }: GameDetailViewProps) {
+export function GameDetailView({ l10n, detail, previewGame, loading, error, authUser, onOpenAuth, onClose }: GameDetailViewProps) {
   const [tab, setTab] = useState<"box" | "plays" | "comments" | "info">("box");
   const [homeBox, setHomeBox] = useState(false);
 
@@ -57,7 +58,7 @@ export function GameDetailView({ l10n, detail, previewGame, loading, error, onCl
             </div>
             {tab === "box" ? <BoxScore detail={detail} l10n={l10n} homeBox={homeBox} onHomeBox={setHomeBox} /> : null}
             {tab === "plays" ? <Plays detail={detail} l10n={l10n} /> : null}
-            {tab === "comments" ? <CommentsTab gamePk={detail.gamePk} l10n={l10n} /> : null}
+            {tab === "comments" ? <CommentsTab gamePk={detail.gamePk} l10n={l10n} authUser={authUser} onOpenAuth={onOpenAuth} /> : null}
             {tab === "info" ? <InfoTab detail={detail} previewGame={previewGame} l10n={l10n} /> : null}
           </>
         ) : null}
@@ -421,13 +422,22 @@ function sortKey(key: string): number {
   return Number(inning) * 2 + (half === "B" ? 1 : 0);
 }
 
-function CommentsTab({ gamePk, l10n }: { gamePk: number; l10n: L10n }) {
+function CommentsTab({
+  gamePk,
+  l10n,
+  authUser,
+  onOpenAuth,
+}: {
+  gamePk: number;
+  l10n: L10n;
+  authUser: AuthUser | null;
+  onOpenAuth: () => void;
+}) {
   const [comments, setComments] = useState<GameComment[]>([]);
   const [loading, setLoading] = useState(true);
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [body, setBody] = useState("");
-  const [needsNickname, setNeedsNickname] = useState(false);
 
   async function refresh() {
     setLoading(true);
@@ -448,18 +458,16 @@ function CommentsTab({ gamePk, l10n }: { gamePk: number; l10n: L10n }) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const trimmed = body.trim();
-    if (!trimmed) return;
-    const nickname = savedNickname();
-    if (!nickname) {
-      setNeedsNickname(true);
+    if (!authUser) {
+      onOpenAuth();
       return;
     }
+    const trimmed = body.trim();
+    if (!trimmed) return;
     setPosting(true);
     setError(null);
     try {
       const created = await postComment(gamePk, {
-        nickname,
         teamId: readFavoriteTeamId(),
         body: trimmed,
       });
@@ -481,19 +489,32 @@ function CommentsTab({ gamePk, l10n }: { gamePk: number; l10n: L10n }) {
             ↻
           </button>
         </div>
-        <NicknameSettingsLink l10n={l10n} hint={needsNickname} />
-        <div style={{ display: "flex", gap: 8 }}>
-          <input
-            className="comment-input"
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder={l10n.commentPlaceholder}
-            maxLength={280}
-          />
-          <button type="submit" className="primary-btn" style={{ width: "auto", padding: "10px 16px" }} disabled={posting || !body.trim()}>
-            {l10n.sendComment}
+        {authUser ? (
+          <>
+            <a href="#/settings" className="nickname-link">
+              <span className="muted" style={{ fontSize: 12 }}>
+                {l10n.commentingAs} <strong style={{ color: "var(--text)" }}>@{authUser.username}</strong>
+              </span>
+              <span className="faint" style={{ fontSize: 12 }}>{l10n.editNickname} ›</span>
+            </a>
+            <div style={{ display: "flex", gap: 8 }}>
+              <input
+                className="comment-input"
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                placeholder={l10n.commentPlaceholder}
+                maxLength={280}
+              />
+              <button type="submit" className="primary-btn" style={{ width: "auto", padding: "10px 16px" }} disabled={posting || !body.trim()}>
+                {l10n.sendComment}
+              </button>
+            </div>
+          </>
+        ) : (
+          <button type="button" className="primary-btn" onClick={onOpenAuth}>
+            {l10n.signInToComment}
           </button>
-        </div>
+        )}
         {error ? <p className="error" style={{ margin: 0 }}>{error}</p> : null}
       </form>
       {!loading && comments.length === 0 ? (

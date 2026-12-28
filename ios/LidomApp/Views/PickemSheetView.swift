@@ -52,6 +52,8 @@ struct PickemBannerCard: View {
 struct PickemSheetView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var preferences: PreferencesStore
+    @EnvironmentObject private var auth: AuthStore
+    @State private var showLocalAuthSheet = false
     @ObservedObject var pickem: PickemViewModel
     let date: String
     let games: [ScoreGame]
@@ -84,6 +86,15 @@ struct PickemSheetView: View {
             .refreshable {
                 await pickem.load(date: date, preferences: preferences)
             }
+            .onChange(of: auth.currentUser?.id) { _, _ in
+                Task { await pickem.load(date: date, preferences: preferences) }
+            }
+            .sheet(isPresented: $showLocalAuthSheet) {
+                AuthSheetView()
+                    .environmentObject(preferences)
+                    .environmentObject(auth)
+                    .environment(\.locale, preferences.language.locale)
+            }
         }
     }
 
@@ -115,8 +126,44 @@ struct PickemSheetView: View {
         .lidomCard()
     }
 
+    @ViewBuilder
     private var nicknameCard: some View {
-        NicknameSettingsLink()
+        if let user = auth.currentUser {
+            Button {
+                dismiss()
+                preferences.requestNicknameSettings()
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "person.crop.circle.fill")
+                        .foregroundStyle(Color(hex: "#34D399"))
+                    Text(L10n.playingAs(user.username))
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(LidomTheme.text)
+                    Spacer()
+                    Text(L10n.editNickname)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(LidomTheme.accent)
+                }
+                .padding(14)
+                .lidomCard()
+            }
+            .buttonStyle(.plain)
+        } else {
+            Button {
+                showLocalAuthSheet = true
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "person.badge.plus")
+                    Text(L10n.signInToPick)
+                        .font(.subheadline.weight(.heavy))
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 13)
+                .background(LidomTheme.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     private var gamesSection: some View {
@@ -169,6 +216,10 @@ struct PickemSheetView: View {
     private func pickButton(game: ScoreGame, team: ScoreTeam, selected: Bool, locked: Bool) -> some View {
         let color = TeamPalette.color(id: team.id, fallbackHex: team.primaryColor)
         return Button {
+            guard auth.isSignedIn else {
+                showLocalAuthSheet = true
+                return
+            }
             Task { await pickem.pick(game: game, teamId: team.id, date: date, preferences: preferences) }
         } label: {
             HStack(spacing: 8) {

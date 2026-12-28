@@ -37,8 +37,6 @@ final class PickemViewModel: ObservableObject {
         errorMessage = nil
         do {
             let res = try await api.submitPick(
-                deviceId: preferences.pickemDeviceId,
-                nickname: preferences.effectiveNickname,
                 gamePk: game.gamePk,
                 gameDate: date,
                 pickedTeamId: teamId

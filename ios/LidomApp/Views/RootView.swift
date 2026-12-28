@@ -10,6 +10,7 @@ private enum AppTab: Hashable {
 
 struct RootView: View {
     @EnvironmentObject private var preferences: PreferencesStore
+    @EnvironmentObject private var auth: AuthStore
     @State private var selectedTab: AppTab = .scores
     let api: APIClient
 
@@ -45,6 +46,12 @@ struct RootView: View {
         }
         .onChange(of: preferences.settingsNicknameRequest) { _, _ in
             selectedTab = .settings
+        }
+        .sheet(isPresented: $auth.showAuthSheet) {
+            AuthSheetView()
+                .environmentObject(preferences)
+                .environmentObject(auth)
+                .environment(\.locale, preferences.language.locale)
         }
         .fullScreenCover(isPresented: Binding(
             get: { !preferences.hasCompletedOnboarding },

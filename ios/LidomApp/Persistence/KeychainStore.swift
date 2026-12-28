@@ -4,6 +4,19 @@ import Security
 enum KeychainStore {
     private static let service = "com.ourhootshouse.lidom"
     private static let deviceTokenAccount = "deviceToken"
+    private static let sessionTokenAccount = "authSessionToken"
+
+    static func readSessionToken() -> String? {
+        read(account: sessionTokenAccount)
+    }
+
+    static func writeSessionToken(_ token: String?) {
+        guard let token, !token.isEmpty else {
+            delete(account: sessionTokenAccount)
+            return
+        }
+        upsert(account: sessionTokenAccount, value: token)
+    }
 
     static func readDeviceToken() -> String? {
         if let stored = read(account: deviceTokenAccount) {

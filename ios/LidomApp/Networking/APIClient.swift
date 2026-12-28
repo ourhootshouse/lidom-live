@@ -2,13 +2,20 @@ import Foundation
 
 enum APIError: LocalizedError {
     case invalidURL
-    case badStatus(Int)
+    case badStatus(Int, String?)
     case decoding(Error)
+
+    var statusCode: Int? {
+        if case .badStatus(let code, _) = self { return code }
+        return nil
+    }
 
     var errorDescription: String? {
         switch self {
         case .invalidURL: return L10n.invalidBackendURL
-        case .badStatus(let code): return L10n.serverReturnedHTTP(code)
+        case .badStatus(let code, let message):
+            if let message, !message.isEmpty { return message }
+            return L10n.serverReturnedHTTP(code)
         case .decoding(let error): return L10n.couldNotDecode(error.localizedDescription)
         }
     }
@@ -109,10 +116,64 @@ final class APIClient {
         return try await get("/api/games/\(gamePk)/comments", query: ["limit": String(limit)])
     }
 
-    func postComment(gamePk: Int, nickname: String, teamId: Int?, body: String) async throws -> GameComment {
-        var payload: [String: Any] = ["nickname": nickname, "body": body]
+    func checkUsernameAvailable(_ username: String) async throws -> UsernameAvailabilityResponse {
+        return try await get("/api/auth/username-available", query: ["username": username], includeAuth: true)
+    }
+
+    func register(email: String, password: String, username: String, favoriteTeamId: Int?) async throws -> AuthSessionResponse {
+        var payload: [String: Any] = [
+            "email": email,
+            "password": password,
+            "username": username,
+        ]
+        if let favoriteTeamId { payload["favoriteTeamId"] = favoriteTeamId }
+        return try await postReturning("/api/auth/register", body: payload, includeAuth: false)
+    }
+
+    func login(email: String, password: String) async throws -> AuthSessionResponse {
+        return try await postReturning("/api/auth/login", body: [
+            "email": email,
+            "password": password,
+        ], includeAuth: false)
+    }
+
+    func signInWithApple(identityToken: String, username: String? = nil, favoriteTeamId: Int? = nil) async throws -> AuthSessionResponse {
+        var payload: [String: Any] = ["identityToken": identityToken]
+        if let username, !username.isEmpty { payload["username"] = username }
+        if let favoriteTeamId { payload["favoriteTeamId"] = favoriteTeamId }
+        return try await postReturning("/api/auth/apple", body: payload, includeAuth: false)
+    }
+
+    func fetchMe() async throws -> AuthUser {
+        let res: AuthMeResponse = try await get("/api/auth/me", includeAuth: true)
+        return res.user
+    }
+
+    func updateMe(username: String? = nil, favoriteTeamId: Int? = nil) async throws -> AuthUser {
+        var payload: [String: Any] = [:]
+        if let username { payload["username"] = username }
+        if let favoriteTeamId { payload["favoriteTeamId"] = favoriteTeamId }
+        let res: AuthUpdateResponse = try await patchReturning("/api/auth/me", body: payload, includeAuth: true)
+        return res.user
+    }
+
+    func logout() async throws {
+        var request = try makeRequest(path: "/api/auth/logout", query: [:], method: "POST", includeAuth: true)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let (data, response) = try await session.data(for: request)
+        try validate(response, data: data)
+    }
+
+    func deleteAccount() async throws {
+        let request = try makeRequest(path: "/api/auth/account", query: [:], method: "DELETE", includeAuth: true)
+        let (data, response) = try await session.data(for: request)
+        try validate(response, data: data)
+    }
+
+    func postComment(gamePk: Int, teamId: Int?, body: String) async throws -> GameComment {
+        var payload: [String: Any] = ["body": body]
         if let teamId { payload["teamId"] = teamId }
-        let res: PostCommentResponse = try await postReturning("/api/games/\(gamePk)/comments", body: payload)
+        let res: PostCommentResponse = try await postReturning("/api/games/\(gamePk)/comments", body: payload, includeAuth: true)
         return res.comment
     }
 
@@ -125,17 +186,19 @@ final class APIClient {
                 leaderboard: []
             )
         }
-        return try await get("/api/pickem", query: ["date": date, "deviceId": deviceId])
+        var query = ["date": date]
+        if KeychainStore.readSessionToken() == nil {
+            query["deviceId"] = deviceId
+        }
+        return try await get("/api/pickem", query: query, includeAuth: true)
     }
 
-    func submitPick(deviceId: String, nickname: String, gamePk: Int, gameDate: String, pickedTeamId: Int) async throws -> SubmitPickResponse {
+    func submitPick(gamePk: Int, gameDate: String, pickedTeamId: Int) async throws -> SubmitPickResponse {
         return try await postReturning("/api/pickem", body: [
-            "deviceId": deviceId,
-            "nickname": nickname,
             "gamePk": gamePk,
             "gameDate": gameDate,
             "pickedTeamId": pickedTeamId,
-        ])
+        ], includeAuth: true)
     }
 
     func mlbWatch(season: String = "2026", teamId: Int? = nil) async throws -> MlbWatchResponse {
@@ -149,10 +212,10 @@ final class APIClient {
         try await delete("/api/live-activities", token: token)
     }
 
-    private func get<T: Decodable>(_ path: String, query: [String: String] = [:]) async throws -> T {
-        let request = try makeRequest(path: path, query: query, method: "GET")
+    private func get<T: Decodable>(_ path: String, query: [String: String] = [:], includeAuth: Bool = false) async throws -> T {
+        let request = try makeRequest(path: path, query: query, method: "GET", includeAuth: includeAuth)
         let (data, response) = try await session.data(for: request)
-        try validate(response)
+        try validate(response, data: data)
         do {
             return try decoder.decode(T.self, from: data)
         } catch {
@@ -160,12 +223,25 @@ final class APIClient {
         }
     }
 
-    private func postReturning<T: Decodable>(_ path: String, body: [String: Any]) async throws -> T {
-        var request = try makeRequest(path: path, query: [:], method: "POST")
+    private func postReturning<T: Decodable>(_ path: String, body: [String: Any], includeAuth: Bool = false) async throws -> T {
+        var request = try makeRequest(path: path, query: [:], method: "POST", includeAuth: includeAuth)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [])
         let (data, response) = try await session.data(for: request)
-        try validate(response)
+        try validate(response, data: data)
+        do {
+            return try decoder.decode(T.self, from: data)
+        } catch {
+            throw APIError.decoding(error)
+        }
+    }
+
+    private func patchReturning<T: Decodable>(_ path: String, body: [String: Any], includeAuth: Bool = true) async throws -> T {
+        var request = try makeRequest(path: path, query: [:], method: "PATCH", includeAuth: includeAuth)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [])
+        let (data, response) = try await session.data(for: request)
+        try validate(response, data: data)
         do {
             return try decoder.decode(T.self, from: data)
         } catch {
@@ -177,8 +253,8 @@ final class APIClient {
         var request = try makeRequest(path: path, query: [:], method: "POST")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [])
-        let (_, response) = try await session.data(for: request)
-        try validate(response)
+        let (data, response) = try await session.data(for: request)
+        try validate(response, data: data)
     }
 
     private func delete(_ path: String, token: String) async throws {
@@ -186,11 +262,11 @@ final class APIClient {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(token, forHTTPHeaderField: "X-Device-Token")
         request.httpBody = try JSONSerialization.data(withJSONObject: ["token": token], options: [])
-        let (_, response) = try await session.data(for: request)
-        try validate(response)
+        let (data, response) = try await session.data(for: request)
+        try validate(response, data: data)
     }
 
-    private func makeRequest(path: String, query: [String: String], method: String) throws -> URLRequest {
+    private func makeRequest(path: String, query: [String: String], method: String, includeAuth: Bool = false) throws -> URLRequest {
         let trimmedBase = baseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let trimmedPath = path.hasPrefix("/") ? path : "/\(path)"
         guard var rebuilt = URLComponents(string: trimmedBase + trimmedPath) else { throw APIError.invalidURL }
@@ -201,11 +277,22 @@ final class APIClient {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.timeoutInterval = 20
+        if includeAuth, let token = KeychainStore.readSessionToken(), !token.isEmpty {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
         return request
     }
 
-    private func validate(_ response: URLResponse) throws {
+    private func validate(_ response: URLResponse, data: Data? = nil) throws {
         guard let http = response as? HTTPURLResponse else { return }
-        guard (200..<300).contains(http.statusCode) else { throw APIError.badStatus(http.statusCode) }
+        guard (200..<300).contains(http.statusCode) else {
+            var serverMessage: String?
+            if let data,
+               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let err = obj["error"] as? String {
+                serverMessage = err
+            }
+            throw APIError.badStatus(http.statusCode, serverMessage)
+        }
     }
 }

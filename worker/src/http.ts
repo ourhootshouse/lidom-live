@@ -49,6 +49,10 @@ export function applySecurityHeaders(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+export function isAuthPath(pathname: string): boolean {
+  return pathname.startsWith("/api/auth/");
+}
+
 export function isCommunityPath(pathname: string): boolean {
   if (pathname === "/api/pickem") return true;
   if (/^\/api\/games\/[^/]+\/comments$/.test(pathname)) return true;
@@ -77,15 +81,15 @@ export function isWritePath(pathname: string): boolean {
 export function applyCorsHeaders(response: Response, request: Request): Response {
   const url = new URL(request.url);
   const headers = new Headers(response.headers);
-  const community = isCommunityPath(url.pathname);
+  const authOrCommunity = isAuthPath(url.pathname) || isCommunityPath(url.pathname);
   const publicRead =
     isPublicReadPath(url.pathname) &&
     (request.method === "GET" || request.method === "HEAD" || request.method === "OPTIONS");
 
-  if (community) {
+  if (authOrCommunity) {
     headers.set("Access-Control-Allow-Origin", "*");
-    headers.set("Access-Control-Allow-Methods", "GET,HEAD,POST,OPTIONS");
-    headers.set("Access-Control-Allow-Headers", "Content-Type");
+    headers.set("Access-Control-Allow-Methods", "GET,HEAD,POST,PATCH,DELETE,OPTIONS");
+    headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
   } else if (publicRead) {
     headers.set("Access-Control-Allow-Origin", "*");
     headers.set("Access-Control-Allow-Methods", "GET,HEAD,OPTIONS");

@@ -7,6 +7,7 @@ struct LidomApp: App {
     @StateObject private var preferences = PreferencesStore()
     @StateObject private var push: PushNotificationManager
     @StateObject private var liveActivities: LiveActivityManager
+    @StateObject private var auth: AuthStore
     private let api: APIClient
 
     init() {
@@ -14,6 +15,7 @@ struct LidomApp: App {
         api = client
         _push = StateObject(wrappedValue: PushNotificationManager(api: client))
         _liveActivities = StateObject(wrappedValue: LiveActivityManager(api: client))
+        _auth = StateObject(wrappedValue: AuthStore(api: client))
     }
 
     var body: some Scene {
@@ -22,6 +24,7 @@ struct LidomApp: App {
                 .environmentObject(preferences)
                 .environmentObject(push)
                 .environmentObject(liveActivities)
+                .environmentObject(auth)
                 .environmentObject(AdManager.shared)
                 .environment(\.locale, preferences.language.locale)
                 .tint(LidomTheme.accent)
@@ -33,6 +36,7 @@ struct LidomApp: App {
                     AdManager.shared.start()
                 }
                 .task {
+                    await auth.restoreSession(preferences: preferences)
                     await push.refreshStatus()
                     if preferences.hasCompletedOnboarding {
                         await push.requestAuthorizationAndRegister()

@@ -256,7 +256,7 @@ export async function listGameComments(db: D1Database, gamePk: number, limit = 5
   const clamped = Math.max(1, Math.min(100, limit));
   const result = await db
     .prepare(
-      `SELECT id, game_pk, nickname, team_id, body, created_at
+      `SELECT id, game_pk, user_id, nickname, team_id, body, created_at
        FROM game_comments
        WHERE game_pk = ?
        ORDER BY created_at DESC, id DESC
@@ -266,6 +266,7 @@ export async function listGameComments(db: D1Database, gamePk: number, limit = 5
     .all<{
       id: number;
       game_pk: number;
+      user_id?: string | null;
       nickname: string;
       team_id: number | null;
       body: string;
@@ -275,6 +276,7 @@ export async function listGameComments(db: D1Database, gamePk: number, limit = 5
   return (result.results ?? []).map((row) => ({
     id: Number(row.id),
     gamePk: Number(row.game_pk),
+    userId: row.user_id ?? null,
     nickname: row.nickname,
     teamId: row.team_id == null ? null : Number(row.team_id),
     body: row.body,
@@ -286,6 +288,7 @@ export async function insertGameComment(
   db: D1Database,
   input: {
     gamePk: number;
+    userId?: string | null;
     nickname: string;
     teamId: number | null;
     body: string;
@@ -296,15 +299,15 @@ export async function insertGameComment(
   const createdAt = nowIso();
   await db
     .prepare(
-      `INSERT INTO game_comments (game_pk, nickname, team_id, body, created_at, ip_hash)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO game_comments (game_pk, user_id, nickname, team_id, body, created_at, ip_hash)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(input.gamePk, input.nickname, input.teamId, input.body, createdAt, input.ipHash)
+    .bind(input.gamePk, input.userId ?? null, input.nickname, input.teamId, input.body, createdAt, input.ipHash)
     .run();
 
   const inserted = await db
     .prepare(
-      `SELECT id, game_pk, nickname, team_id, body, created_at
+      `SELECT id, game_pk, user_id, nickname, team_id, body, created_at
        FROM game_comments
        WHERE game_pk = ? AND nickname = ? AND created_at = ?
        ORDER BY id DESC
@@ -314,6 +317,7 @@ export async function insertGameComment(
     .first<{
       id: number;
       game_pk: number;
+      user_id?: string | null;
       nickname: string;
       team_id: number | null;
       body: string;
@@ -323,6 +327,7 @@ export async function insertGameComment(
   return {
     id: Number(inserted?.id ?? 0),
     gamePk: input.gamePk,
+    userId: input.userId ?? null,
     nickname: input.nickname,
     teamId: input.teamId,
     body: input.body,
@@ -332,6 +337,7 @@ export async function insertGameComment(
 
 function mapPickRow(row: {
   device_id: string;
+  user_id?: string | null;
   nickname: string;
   game_pk: number;
   game_date: string;
@@ -342,6 +348,7 @@ function mapPickRow(row: {
 }): PickemPick {
   return {
     deviceId: row.device_id,
+    userId: row.user_id ?? null,
     nickname: row.nickname,
     gamePk: Number(row.game_pk),
     gameDate: row.game_date,
@@ -356,6 +363,7 @@ export async function upsertPickemPick(
   db: D1Database,
   input: {
     deviceId: string;
+    userId?: string | null;
     nickname: string;
     gamePk: number;
     gameDate: string;
@@ -367,26 +375,28 @@ export async function upsertPickemPick(
   await db
     .prepare(
       `INSERT INTO pickem_picks (
-         device_id, nickname, game_pk, game_date, picked_team_id, result, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)
+         device_id, user_id, nickname, game_pk, game_date, picked_team_id, result, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)
        ON CONFLICT(device_id, game_pk) DO UPDATE SET
+         user_id = COALESCE(excluded.user_id, pickem_picks.user_id),
          nickname = excluded.nickname,
          game_date = excluded.game_date,
          picked_team_id = excluded.picked_team_id,
          updated_at = excluded.updated_at`,
     )
-    .bind(input.deviceId, input.nickname, input.gamePk, input.gameDate, input.pickedTeamId, ts, ts)
+    .bind(input.deviceId, input.userId ?? null, input.nickname, input.gamePk, input.gameDate, input.pickedTeamId, ts, ts)
     .run();
 
   const row = await db
     .prepare(
-      `SELECT device_id, nickname, game_pk, game_date, picked_team_id, result, created_at, updated_at
+      `SELECT device_id, user_id, nickname, game_pk, game_date, picked_team_id, result, created_at, updated_at
        FROM pickem_picks
        WHERE device_id = ? AND game_pk = ?`,
     )
     .bind(input.deviceId, input.gamePk)
     .first<{
       device_id: string;
+      user_id?: string | null;
       nickname: string;
       game_pk: number;
       game_date: string;
@@ -399,6 +409,7 @@ export async function upsertPickemPick(
   if (row) return mapPickRow(row);
   return {
     deviceId: input.deviceId,
+    userId: input.userId ?? null,
     nickname: input.nickname,
     gamePk: input.gamePk,
     gameDate: input.gameDate,
@@ -407,6 +418,31 @@ export async function upsertPickemPick(
     createdAt: ts,
     updatedAt: ts,
   };
+}
+
+export async function listPicksForUser(db: D1Database, userId: string): Promise<PickemPick[]> {
+  await ensureCommunityTables(db);
+  const deviceKey = `usr_${userId}`;
+  const result = await db
+    .prepare(
+      `SELECT device_id, user_id, nickname, game_pk, game_date, picked_team_id, result, created_at, updated_at
+       FROM pickem_picks
+       WHERE user_id = ? OR device_id = ?
+       ORDER BY game_date DESC, updated_at DESC`,
+    )
+    .bind(userId, deviceKey)
+    .all<{
+      device_id: string;
+      user_id?: string | null;
+      nickname: string;
+      game_pk: number;
+      game_date: string;
+      picked_team_id: number;
+      result: string | null;
+      created_at: string;
+      updated_at: string;
+    }>();
+  return (result.results ?? []).map(mapPickRow);
 }
 
 export async function listPicksForDevice(db: D1Database, deviceId: string): Promise<PickemPick[]> {
@@ -436,7 +472,7 @@ export async function listAllPickemPicks(db: D1Database): Promise<PickemPick[]> 
   await ensureCommunityTables(db);
   const result = await db
     .prepare(
-      `SELECT device_id, nickname, game_pk, game_date, picked_team_id, result, created_at, updated_at
+      `SELECT device_id, user_id, nickname, game_pk, game_date, picked_team_id, result, created_at, updated_at
        FROM pickem_picks
        ORDER BY game_date DESC, updated_at DESC`,
     )

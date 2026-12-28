@@ -7,6 +7,8 @@ const KEYS = {
   onboarding: "pelota.hasCompletedOnboarding",
   nickname: "pelota.nickname",
   deviceId: "pelota.deviceId",
+  sessionToken: "pelota.sessionToken",
+  authUser: "pelota.authUser",
 } as const;
 
 export function readLanguage(): Language {
@@ -72,4 +74,35 @@ export function getOrCreateDeviceId(): string {
       : `web_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
   localStorage.setItem(KEYS.deviceId, generated);
   return generated;
+}
+
+export function readSessionToken(): string | null {
+  const token = localStorage.getItem(KEYS.sessionToken)?.trim();
+  return token && token.length >= 16 ? token : null;
+}
+
+export function writeSessionToken(token: string | null): void {
+  if (!token) {
+    localStorage.removeItem(KEYS.sessionToken);
+    return;
+  }
+  localStorage.setItem(KEYS.sessionToken, token);
+}
+
+export function readCachedUser<T = unknown>(): T | null {
+  const raw = localStorage.getItem(KEYS.authUser);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function writeCachedUser(user: unknown | null): void {
+  if (!user) {
+    localStorage.removeItem(KEYS.authUser);
+    return;
+  }
+  localStorage.setItem(KEYS.authUser, JSON.stringify(user));
 }

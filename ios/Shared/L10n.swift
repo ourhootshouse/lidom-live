@@ -622,14 +622,17 @@ enum L10n {
             ("from", "de"),
             ("to", "a")
         ]
-        guard let regex = try? NSRegularExpression(
-            pattern: "(?<![\\p{L}\\p{N}])(?:" + replacements
-                .map { $0.0 }
-                .sorted { $0.count == $1.count ? $0 < $1 : $0.count > $1.count }
-                .map { NSRegularExpression.escapedPattern(for: $0) }
-                .joined(separator: "|") + ")(?![\\p{L}\\p{N}])",
-            options: [.caseInsensitive]
-        ) else { return text }
+        let keys: [String] = replacements.map { $0.0 }
+        let sortedKeys: [String] = keys.sorted { lhs, rhs in
+            if lhs.count == rhs.count { return lhs < rhs }
+            return lhs.count > rhs.count
+        }
+        let escaped: [String] = sortedKeys.map { NSRegularExpression.escapedPattern(for: $0) }
+        let alternatives: String = escaped.joined(separator: "|")
+        let pattern: String = "(?<![\\p{L}\\p{N}])(?:" + alternatives + ")(?![\\p{L}\\p{N}])"
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+            return text
+        }
 
         var out = text
         var position = ""

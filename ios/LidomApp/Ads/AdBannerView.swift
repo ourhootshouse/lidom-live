@@ -54,6 +54,7 @@ extension View {
 
 private struct AdBannerRepresentable: UIViewRepresentable {
     let adSize: AdSize
+    @ObservedObject private var ads = AdManager.shared
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -64,13 +65,23 @@ private struct AdBannerRepresentable: UIViewRepresentable {
         banner.adUnitID = AdManager.shared.bannerUnitID
         banner.delegate = context.coordinator
         banner.rootViewController = AdManager.topViewController()
-        banner.load(Request())
+        // Don't request ads until the consent (UMP) and ATT flow has finished.
+        if ads.canServeAds {
+            banner.load(Request())
+            context.coordinator.didLoad = true
+        }
         return banner
     }
 
     func updateUIView(_ banner: BannerView, context: Context) {
         if banner.rootViewController == nil {
             banner.rootViewController = AdManager.topViewController()
+        }
+        guard ads.canServeAds else { return }
+        if !context.coordinator.didLoad {
+            context.coordinator.didLoad = true
+            banner.load(Request())
+            return
         }
         if abs(banner.adSize.size.width - adSize.size.width) > 0.5 {
             banner.adSize = adSize
@@ -79,6 +90,8 @@ private struct AdBannerRepresentable: UIViewRepresentable {
     }
 
     final class Coordinator: NSObject, BannerViewDelegate {
+        var didLoad = false
+
         func bannerViewDidReceiveAd(_ bannerView: BannerView) {}
 
         func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) {

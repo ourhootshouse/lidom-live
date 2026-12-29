@@ -18,6 +18,9 @@ packages:
   GoogleMobileAds:
     url: https://github.com/googleads/swift-package-manager-google-mobile-ads.git
     exactVersion: 13.13.0
+  GoogleUserMessagingPlatform:
+    url: https://github.com/googleads/swift-package-manager-google-user-messaging-platform.git
+    minVersion: 3.1.0
 targets:
   LidomApp:
     type: application
@@ -39,7 +42,12 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: false
         OTHER_LDFLAGS: ["$(inherited)", "-ObjC"]
+        # Live AdMob App ID; the Debug config below swaps in Google's test App ID.
+        LIDOM_ADMOB_APP_ID: "ca-app-pub-8058787730852888~8915870249"
       configs:
+        Debug:
+          # Google's official test AdMob App ID for development builds only.
+          LIDOM_ADMOB_APP_ID: "ca-app-pub-3940256099942544~1458002511"
         Release:
           CODE_SIGN_STYLE: Manual
           CODE_SIGN_IDENTITY: "Apple Distribution"
@@ -75,13 +83,12 @@ targets:
           - audio
           - fetch
         ITSAppUsesNonExemptEncryption: false
-        # Google's official iOS test AdMob App ID. Swap this one value for Joshua's live AdMob App ID.
-        GADApplicationIdentifier: "ca-app-pub-3940256099942544~1458002511"
-        # Google's official iOS test Banner Ad Unit ID. Swap for the live banner unit when ready.
-        AdMobBannerUnitID: "ca-app-pub-3940256099942544/2435281174"
-        # Google's official iOS test Interstitial Ad Unit ID. Swap for the live interstitial unit when ready.
-        AdMobInterstitialUnitID: "ca-app-pub-3940256099942544/4411468910"
-        NSUserTrackingUsageDescription: "This allows Pelota Invernal to show more relevant sports ads."
+        # Live AdMob App ID (Pelota Invernal Dominicana). Debug builds override it with Google's test App ID (see configs.Debug).
+        GADApplicationIdentifier: "$(LIDOM_ADMOB_APP_ID)"
+        # Live banner / interstitial units. Debug builds ignore these and use Google's test units (#if DEBUG in AdManager).
+        AdMobBannerUnitID: "ca-app-pub-8058787730852888/2748036816"
+        AdMobInterstitialUnitID: "ca-app-pub-8058787730852888/9121873476"
+        NSUserTrackingUsageDescription: "Usamos este permiso para mostrarte anuncios más relevantes y mantener la app gratis."
         SKAdNetworkItems:
           - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
           - SKAdNetworkIdentifier: 4fzdc2evr5.skadnetwork
@@ -139,6 +146,8 @@ targets:
         codeSign: true
       - package: GoogleMobileAds
         product: GoogleMobileAds
+      - package: GoogleUserMessagingPlatform
+        product: GoogleUserMessagingPlatform
   LidomLiveActivityExtension:
     type: app-extension
     platform: iOS

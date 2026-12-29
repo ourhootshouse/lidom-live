@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>AdMobBannerUnitID</key>
-	<string>ca-app-pub-3940256099942544/2435281174</string>
+	<string>ca-app-pub-8058787730852888/2748036816</string>
 	<key>AdMobInterstitialUnitID</key>
-	<string>ca-app-pub-3940256099942544/4411468910</string>
+	<string>ca-app-pub-8058787730852888/9121873476</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -25,7 +25,7 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>GADApplicationIdentifier</key>
-	<string>ca-app-pub-3940256099942544~1458002511</string>
+	<string>$(LIDOM_ADMOB_APP_ID)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
@@ -35,7 +35,7 @@
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
 	<true/>
 	<key>NSUserTrackingUsageDescription</key>
-	<string>This allows Pelota Invernal to show more relevant sports ads.</string>
+	<string>Usamos este permiso para mostrarte anuncios más relevantes y mantener la app gratis.</string>
 	<key>SKAdNetworkItems</key>
 	<array>
 		<dict>

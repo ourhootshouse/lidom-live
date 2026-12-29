@@ -180,6 +180,7 @@ enum L10n {
     static var ads: String { pick("Anuncios", "Ads") }
     static var testAdsActive: String { pick("Anuncios de Prueba Activos", "Test Ads Active") }
     static var liveAdsActive: String { pick("Anuncios en Vivo Activos", "Live Ads Active") }
+    static var privacyOptions: String { pick("Opciones de privacidad de anuncios", "Ad privacy options") }
     static var previewPopUpAd: String { pick("Probar Anuncio Pop-Up", "Preview Pop-Up Ad") }
     static var pushAlerts: String { pick("Alertas push", "Push alerts") }
     static var gameStart: String { pick("Inicio del juego", "Game start") }

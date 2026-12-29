@@ -525,6 +525,12 @@ struct SettingsView: View {
                 ads.presentInterstitialNow()
             }
             .font(.subheadline.weight(.semibold))
+            if ads.isPrivacyOptionsRequired {
+                Button(L10n.privacyOptions) {
+                    ads.presentPrivacyOptions()
+                }
+                .font(.subheadline.weight(.semibold))
+            }
             if let lastError = ads.lastError {
                 Text(lastError)
                     .font(.footnote)

@@ -104,7 +104,7 @@ final class PushNotificationManager: NSObject, ObservableObject, UNUserNotificat
         }
     }
 
-    private static func localizedAlert(_ content: UNNotificationContent) -> (String, String)? {
+    private nonisolated static func localizedAlert(_ content: UNNotificationContent) -> (String, String)? {
         guard L10n.language == .spanish,
               let type = content.userInfo["eventType"] as? String else { return nil }
         switch type {

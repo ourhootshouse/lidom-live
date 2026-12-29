@@ -351,6 +351,14 @@ export function createL10n(language: Language) {
     humanCheckRequired: t("Completa la verificación humana antes de continuar.", "Complete the human check before continuing."),
     humanCheckRefresh: t("Nueva pregunta", "New question"),
     noCommentsYet: t("Sé el primero en comentar este juego.", "Be the first to comment on this game."),
+    reportComment: t("Reportar", "Report"),
+    blockUser: t("Bloquear", "Block"),
+    commentReportedNotice: t("Gracias. El comentario fue reportado y ocultado.", "Thanks. Comment reported and hidden."),
+    userBlockedNotice: t("Usuario bloqueado.", "User blocked."),
+    communityTermsPrompt: t(
+      "Normas de la comunidad: al comentar aceptas tolerancia cero con contenido ofensivo, acoso, spam o enlaces. ¿Aceptas?",
+      "Community Guidelines: by commenting you agree to zero tolerance for objectionable content, harassment, spam, or abusive users. Accept?"
+    ),
     pickemTitle: t("Pick'Em Diario", "Daily Pick'Em"),
     pickemSubtitle: t("Elige quién gana antes del primer lanzamiento", "Pick winners before first pitch"),
     pickWinner: t("Tu pick", "Your pick"),

@@ -104,6 +104,19 @@ final class GameDetailViewModel: ObservableObject {
         }
     }
 
+    func reportComment(commentId: Int, preferences: PreferencesStore) async -> Bool {
+        api.configure(baseURLString: preferences.backendURL, useMockData: preferences.useMockData)
+        commentError = nil
+        do {
+            _ = try await api.reportComment(gamePk: gamePk, commentId: commentId)
+            comments.removeAll { $0.id == commentId }
+            return true
+        } catch {
+            commentError = error.localizedDescription
+            return false
+        }
+    }
+
     func toggleReaction(commentId: Int, emoji: String, preferences: PreferencesStore) async {
         guard let idx = comments.firstIndex(where: { $0.id == commentId }) else { return }
         let previous = comments[idx]

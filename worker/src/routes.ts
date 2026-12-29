@@ -31,6 +31,7 @@ import {
   listPicksForUser,
   listRecentCommentBodiesForGame,
   listRecentCommentBodiesForUser,
+  reportGameComment,
   toggleCommentReaction,
   upsertDevice,
   upsertLiveActivity,
@@ -458,6 +459,34 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
     });
     const live = games.some((game) => game.abstractState === "Live");
     return finish(withCacheHeaders(json({ date, live, games }), 12));
+  }
+
+  // Feature #1c: Comment Reporting (UGC moderation)
+  const reportMatch = url.pathname.match(/^\/api\/games\/([^/]+)\/comments\/(\d+)\/report$/);
+  if (reportMatch && request.method === "POST") {
+    const gamePk = parseGamePk(reportMatch[1]);
+    if (gamePk == null) return errorResponse(400, "gamePk must be a positive integer with at most 10 digits");
+    const commentId = Number(reportMatch[2]);
+    if (!Number.isSafeInteger(commentId) || commentId < 1) {
+      return errorResponse(400, "commentId must be a positive integer");
+    }
+    const exists = await commentExistsOnGame(env.DB, gamePk, commentId);
+    if (!exists) {
+      return errorResponse(404, "Comment not found");
+    }
+    const viewer = await authenticateRequest(request, env.DB);
+    const reporterKey = viewer ? `user:${viewer.id}` : `ip:${await hashIp(clientIp(request))}`;
+    let reason = "objectionable";
+    try {
+      const body = await readJson<{ reason?: unknown }>(request);
+      if (typeof body.reason === "string" && body.reason.trim()) {
+        reason = body.reason.trim().slice(0, 100);
+      }
+    } catch {
+      // empty body is fine
+    }
+    const result = await reportGameComment(env.DB, commentId, reporterKey, reason);
+    return json({ ok: true, commentId, ...result });
   }
 
   // Feature #1b: Comment Reactions

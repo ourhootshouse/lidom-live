@@ -21,6 +21,8 @@ enum PreferenceKey {
     static let audioDefaultSource = "audioDefaultSource"
     static let audioVoiceSpeed = "audioVoiceSpeed"
     static let audioDetailLevel = "audioDetailLevel"
+    static let blockedCommentUsers = "blockedCommentUsers"
+    static let acceptedCommunityTerms = "acceptedCommunityTerms"
 }
 
 enum AppConfig {

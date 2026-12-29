@@ -263,6 +263,20 @@ export async function ensureCommunityTables(db: D1Database): Promise<void> {
   await db
     .prepare("CREATE INDEX IF NOT EXISTS idx_comment_reactions_comment ON comment_reactions (comment_id)")
     .run();
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS comment_reports (
+         comment_id INTEGER NOT NULL,
+         reporter_key TEXT NOT NULL,
+         reason TEXT NOT NULL DEFAULT 'objectionable',
+         created_at TEXT NOT NULL DEFAULT (datetime('now')),
+         PRIMARY KEY (comment_id, reporter_key)
+       )`,
+    )
+    .run();
+  await db
+    .prepare("CREATE INDEX IF NOT EXISTS idx_comment_reports_comment ON comment_reports (comment_id)")
+    .run();
   communityTablesReady.add(db);
 }
 
@@ -292,7 +306,28 @@ export async function listGameComments(
       created_at: string;
     }>();
 
-  const rows = result.results ?? [];
+  const rawRows = result.results ?? [];
+  if (rawRows.length === 0) return [];
+
+  // Exclude comments auto-hidden by community reports (>= AUTO_HIDE_REPORT_THRESHOLD)
+  const rawIds = rawRows.map((r) => Number(r.id));
+  const rawPlaceholders = rawIds.map(() => "?").join(", ");
+  const reportRes = await db
+    .prepare(
+      `SELECT comment_id, COUNT(*) AS cnt
+       FROM comment_reports
+       WHERE comment_id IN (${rawPlaceholders})
+       GROUP BY comment_id`,
+    )
+    .bind(...rawIds)
+    .all<{ comment_id: number; cnt: number }>();
+  const hiddenIds = new Set<number>();
+  for (const r of reportRes.results ?? []) {
+    if (Number(r.cnt) >= AUTO_HIDE_REPORT_THRESHOLD) {
+      hiddenIds.add(Number(r.comment_id));
+    }
+  }
+  const rows = rawRows.filter((r) => !hiddenIds.has(Number(r.id)));
   if (rows.length === 0) return [];
 
   const ids = rows.map((r) => Number(r.id));
@@ -705,4 +740,38 @@ export async function updatePickResult(
     .prepare("UPDATE pickem_picks SET result = ?, updated_at = ? WHERE device_id = ? AND game_pk = ?")
     .bind(result, nowIso(), deviceId, gamePk)
     .run();
+}
+
+
+export const AUTO_HIDE_REPORT_THRESHOLD = 3;
+
+export async function reportGameComment(
+  db: D1Database,
+  commentId: number,
+  reporterKey: string,
+  reason = "objectionable",
+): Promise<{ reportCount: number; hidden: boolean }> {
+  await ensureCommunityTables(db);
+  const cleanReason = reason.replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 100) || "objectionable";
+  const existing = await db
+    .prepare("SELECT 1 AS present FROM comment_reports WHERE comment_id = ? AND reporter_key = ?")
+    .bind(commentId, reporterKey)
+    .first<{ present: number }>();
+
+  if (!existing) {
+    await db
+      .prepare("INSERT INTO comment_reports (comment_id, reporter_key, reason, created_at) VALUES (?, ?, ?, ?)")
+      .bind(commentId, reporterKey, cleanReason, nowIso())
+      .run();
+  }
+
+  const countRow = await db
+    .prepare("SELECT COUNT(*) AS cnt FROM comment_reports WHERE comment_id = ?")
+    .bind(commentId)
+    .first<{ cnt: number }>();
+  const reportCount = Number(countRow?.cnt ?? 0);
+  return {
+    reportCount,
+    hidden: reportCount >= AUTO_HIDE_REPORT_THRESHOLD,
+  };
 }

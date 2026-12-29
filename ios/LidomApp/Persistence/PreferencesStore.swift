@@ -43,6 +43,12 @@ final class PreferencesStore: ObservableObject {
     @Published var audioDetailLevel: AudioDetailLevel {
         didSet { persist() }
     }
+    @Published var blockedCommentUsers: [String] {
+        didSet { defaults.set(blockedCommentUsers, forKey: PreferenceKey.blockedCommentUsers) }
+    }
+    @Published var acceptedCommunityTerms: Bool {
+        didSet { defaults.set(acceptedCommunityTerms, forKey: PreferenceKey.acceptedCommunityTerms) }
+    }
     /// Incremented whenever a screen asks to jump to the nickname field in Settings.
     @Published var settingsNicknameRequest: Int = 0
     /// True while Settings should focus the nickname field for the latest request.
@@ -73,6 +79,8 @@ final class PreferencesStore: ObservableObject {
         audioDefaultSource = AudioSource(rawValue: defaults.string(forKey: PreferenceKey.audioDefaultSource) ?? "") ?? .narration
         audioVoiceSpeed = VoiceSpeed(rawValue: defaults.string(forKey: PreferenceKey.audioVoiceSpeed) ?? "") ?? .normal
         audioDetailLevel = AudioDetailLevel(rawValue: defaults.string(forKey: PreferenceKey.audioDetailLevel) ?? "") ?? .keyPlays
+        blockedCommentUsers = defaults.stringArray(forKey: PreferenceKey.blockedCommentUsers) ?? []
+        acceptedCommunityTerms = defaults.bool(forKey: PreferenceKey.acceptedCommunityTerms)
         if let existingId = defaults.string(forKey: PreferenceKey.pickemDeviceId), existingId.count >= 8 {
             pickemDeviceId = existingId
         } else {
@@ -115,6 +123,17 @@ final class PreferencesStore: ObservableObject {
 
     func skipOnboarding() {
         hasCompletedOnboarding = true
+    }
+
+    func blockCommentUser(_ nickname: String) {
+        let key = nickname.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !key.isEmpty, !blockedCommentUsers.contains(key) else { return }
+        blockedCommentUsers.append(key)
+    }
+
+    func isUserBlocked(_ nickname: String) -> Bool {
+        let key = nickname.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return blockedCommentUsers.contains(key)
     }
 
     private func persist() {

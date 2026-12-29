@@ -8,6 +8,8 @@ struct GameDetailView: View {
     @StateObject private var model: GameDetailViewModel
     @Environment(\.scenePhase) private var scenePhase
     @State private var commentDraft = ""
+    @State private var showCommunityTermsAlert = false
+    @State private var moderationNotice: String? = nil
     @State private var needsNickname = false
     let previewGame: ScoreGame?
 
@@ -583,7 +585,14 @@ struct GameDetailView: View {
                     .buttonStyle(.plain)
                 }
 
-                if let commentError = model.commentError {
+                if let moderationNotice {
+                Text(moderationNotice)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color(hex: "#F5B700"))
+                    .padding(.horizontal, 4)
+            }
+
+            if let commentError = model.commentError {
                     Text(commentError)
                         .font(.footnote)
                         .foregroundStyle(LidomTheme.warning)
@@ -592,17 +601,31 @@ struct GameDetailView: View {
             .padding(14)
             .lidomCard()
 
-            if model.comments.isEmpty && !model.isLoadingComments {
+            let visibleComments = model.comments.filter { !preferences.isUserBlocked($0.nickname) }
+            if visibleComments.isEmpty && !model.isLoadingComments {
                 EmptyStateCard(
                     icon: "bubble.left.and.bubble.right",
                     title: L10n.commentsTab,
                     message: L10n.noCommentsYet
                 )
             } else {
-                ForEach(model.comments) { comment in
+                ForEach(visibleComments) { comment in
                     commentRow(comment)
                 }
             }
+        }
+        .alert(L10n.communityTermsTitle, isPresented: $showCommunityTermsAlert) {
+            Button(L10n.cancel, role: .cancel) {}
+            Button(L10n.acceptAndPost) {
+                preferences.acceptedCommunityTerms = true
+                let text = commentDraft
+                Task {
+                    let ok = await model.postComment(body: text, preferences: preferences)
+                    if ok { commentDraft = "" }
+                }
+            }
+        } message: {
+            Text(L10n.communityTermsMessage)
         }
     }
 
@@ -638,6 +661,31 @@ struct GameDetailView: View {
                     Text(relativeCommentTime(comment.createdAt))
                         .font(.caption2)
                         .foregroundStyle(LidomTheme.faint)
+                    Menu {
+                        Button(role: .destructive) {
+                            Task {
+                                let ok = await model.reportComment(commentId: comment.id, preferences: preferences)
+                                if ok {
+                                    moderationNotice = L10n.commentReportedNotice
+                                }
+                            }
+                        } label: {
+                            Label(L10n.reportComment, systemImage: "flag")
+                        }
+                        Button(role: .destructive) {
+                            preferences.blockCommentUser(comment.nickname)
+                            moderationNotice = L10n.userBlockedNotice(comment.nickname)
+                        } label: {
+                            Label(L10n.blockUser(comment.nickname), systemImage: "hand.raised")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.caption)
+                            .foregroundStyle(LidomTheme.faint)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 4)
+                    }
+                    .buttonStyle(.plain)
                 }
                 Text(comment.body)
                     .font(.subheadline)

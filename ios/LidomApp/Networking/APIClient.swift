@@ -197,6 +197,21 @@ final class APIClient {
         try validate(response, data: data)
     }
 
+    struct ReportCommentResponse: Codable {
+        let ok: Bool
+        let commentId: Int
+        let reportCount: Int
+        let hidden: Bool
+    }
+
+    func reportComment(gamePk: Int, commentId: Int, reason: String = "objectionable") async throws -> ReportCommentResponse {
+        try await postReturning(
+            "/api/games/\(gamePk)/comments/\(commentId)/report",
+            body: ["reason": reason],
+            includeAuth: true
+        )
+    }
+
     func postComment(gamePk: Int, teamId: Int?, body: String) async throws -> GameComment {
         var payload: [String: Any] = ["body": body]
         if let teamId { payload["teamId"] = teamId }

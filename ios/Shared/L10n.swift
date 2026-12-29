@@ -573,4 +573,19 @@ enum L10n {
         }
         return out
     }
+
+    // MARK: - Comment Moderation (Guideline 1.2)
+    static var reportComment: String { pick("Reportar comentario", "Report Comment") }
+    static var commentReportedNotice: String { pick("Gracias. El comentario fue reportado y ocultado.", "Thanks. The comment has been reported and hidden.") }
+    static func blockUser(_ name: String) -> String { pick("Bloquear a \(name)", "Block \(name)") }
+    static func userBlockedNotice(_ name: String) -> String { pick("Has bloqueado a \(name).", "Blocked \(name).") }
+    static var communityTermsTitle: String { pick("Normas de la comunidad", "Community Guidelines") }
+    static var communityTermsMessage: String {
+        pick(
+            "Al comentar aceptas tolerancia cero con contenido ofensivo, acoso, spam o enlaces. Los infractores serán removidos.",
+            "By commenting you agree to zero tolerance for objectionable content, harassment, spam, or abusive users. Violators will be removed."
+        )
+    }
+    static var acceptAndPost: String { pick("Aceptar y publicar", "Accept & Post") }
+    static var cancel: String { pick("Cancelar", "Cancel") }
 }

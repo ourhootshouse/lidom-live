@@ -247,6 +247,15 @@ export async function postComment(
   return res.comment;
 }
 
+export async function reportComment(
+  gamePk: number,
+  commentId: number,
+  reason = "objectionable",
+): Promise<{ ok: boolean; commentId: number; reportCount: number; hidden: boolean }> {
+  assertGamePk(gamePk);
+  return sendJson("POST", `/api/games/${gamePk}/comments/${commentId}/report`, { reason }, true);
+}
+
 export async function toggleCommentReaction(
   gamePk: number,
   commentId: number,

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import {fetchComments, hasStarted, isFinalGame, isLiveGame, postComment, visibleScore, toggleCommentReaction } from "../api";
+import {fetchComments, hasStarted, isFinalGame, isLiveGame, postComment, reportComment, visibleScore, toggleCommentReaction } from "../api";
 import { TurnstileWidget } from "../components/TurnstileWidget";
 import { BaseDiamond } from "../components/BaseDiamond";
 import { GameAudioBar } from "../components/GameAudioBar";
@@ -9,7 +9,7 @@ import { Crest } from "../components/Crest";
 import { StatusPill } from "../components/GameCard";
 import { localTime, mediumDate } from "../dates";
 import type { L10n } from "../l10n";
-import { readFavoriteTeamId } from "../prefs";
+import { acceptCommunityTerms, blockUserLocally, hasAcceptedCommunityTerms, readBlockedUsers, readFavoriteTeamId } from "../prefs";
 import { identityFor, teamColor } from "../teams";
 import type {AuthUser, BoxscoreTeam, GameComment, GameDetail, PlayByPlayItem, ScoreGame, ReactionEmoji } from "../types";
 
@@ -454,6 +454,8 @@ function CommentsTab({
   const [body, setBody] = useState("");
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [tsReset, setTsReset] = useState(0);
+  const [blockedUsers, setBlockedUsers] = useState<string[]>(() => readBlockedUsers());
+  const [notice, setNotice] = useState<string | null>(null);
 
   async function refresh() {
     setLoading(true);
@@ -480,6 +482,10 @@ function CommentsTab({
     }
     const trimmed = body.trim();
     if (!trimmed) return;
+    if (!hasAcceptedCommunityTerms()) {
+      if (!window.confirm(l10n.communityTermsPrompt)) return;
+      acceptCommunityTerms();
+    }
     setPosting(true);
     setError(null);
     try {
@@ -531,6 +537,23 @@ function CommentsTab({
     }
   }
 
+  async function handleReport(comment: GameComment) {
+    try {
+      await reportComment(gamePk, comment.id);
+      setComments((list) => list.filter((c) => c.id !== comment.id));
+      setNotice(l10n.commentReportedNotice);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error");
+    }
+  }
+
+  function handleBlock(nickname: string) {
+    setBlockedUsers(blockUserLocally(nickname));
+    setNotice(l10n.userBlockedNotice);
+  }
+
+  const visibleComments = comments.filter((c) => !blockedUsers.includes(c.nickname.trim().toLowerCase()));
+
   return (
     <div style={{ display: "grid", gap: 12 }}>
       <form className="card comment-composer" onSubmit={handleSubmit}>
@@ -569,14 +592,15 @@ function CommentsTab({
         )}
         {error ? <p className="error" style={{ margin: 0 }}>{error}</p> : null}
       </form>
-      {!loading && comments.length === 0 ? (
+      {notice ? <p style={{ margin: "0 4px", fontSize: 12, color: "#F5B700" }}>{notice}</p> : null}
+      {!loading && visibleComments.length === 0 ? (
         <div className="card empty">
           <div className="icon">💬</div>
           <h3>{l10n.commentsTab}</h3>
           <p>{l10n.noCommentsYet}</p>
         </div>
       ) : (
-        comments.map((comment) => {
+        visibleComments.map((comment) => {
           const flair = comment.teamId ? identityFor(comment.teamId) : undefined;
           const reactions = comment.reactions ?? {};
           const viewerReactions = comment.viewerReactions ?? [];
@@ -606,6 +630,34 @@ function CommentsTab({
                 </div>
                 <p style={{ margin: "4px 0 0", fontSize: 14 }}>{comment.body}</p>
                 <div className="reaction-bar">
+                  <button
+                    type="button"
+                    onClick={() => void handleReport(comment)}
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "var(--faint)",
+                      fontSize: 11,
+                      cursor: "pointer",
+                      padding: "2px 6px",
+                    }}
+                  >
+                    ⚑ {l10n.reportComment}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleBlock(comment.nickname)}
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "var(--faint)",
+                      fontSize: 11,
+                      cursor: "pointer",
+                      padding: "2px 6px",
+                    }}
+                  >
+                    ⊘ {l10n.blockUser}
+                  </button>
                   {REACTION_EMOJIS.map((emoji) => {
                     const count = reactions[emoji] ?? 0;
                     const active = viewerReactions.includes(emoji);

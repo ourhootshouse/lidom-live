@@ -141,3 +141,35 @@ export function readAudioDetailLevel(): AudioDetailLevel {
 export function writeAudioDetailLevel(level: AudioDetailLevel): void {
   localStorage.setItem(KEYS.audioDetailLevel, level);
 }
+
+
+const BLOCKED_USERS_KEY = "lidom.blockedUsers";
+const COMMUNITY_TERMS_KEY = "lidom.acceptedCommunityTerms";
+
+export function readBlockedUsers(): string[] {
+  try {
+    const raw = localStorage.getItem(BLOCKED_USERS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function blockUserLocally(nickname: string): string[] {
+  const key = nickname.trim().toLowerCase();
+  const cur = readBlockedUsers();
+  if (!key || cur.includes(key)) return cur;
+  const next = [...cur, key];
+  localStorage.setItem(BLOCKED_USERS_KEY, JSON.stringify(next));
+  return next;
+}
+
+export function hasAcceptedCommunityTerms(): boolean {
+  return localStorage.getItem(COMMUNITY_TERMS_KEY) === "1";
+}
+
+export function acceptCommunityTerms(): void {
+  localStorage.setItem(COMMUNITY_TERMS_KEY, "1");
+}

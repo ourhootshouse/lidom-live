@@ -440,7 +440,6 @@ enum L10n {
         )
     }
     static var confirmDelete: String { pick("Eliminar definitivamente", "Delete permanently") }
-    static var cancel: String { pick("Cancelar", "Cancel") }
     static var emailLabel: String { pick("Correo electrónico", "Email") }
     static var passwordLabel: String { pick("Contraseña (mín. 8 caracteres)", "Password (min 8 chars)") }
     static var usernameLabel: String { pick("Usuario único", "Unique @username") }

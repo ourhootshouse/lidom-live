@@ -70,9 +70,13 @@ export function liveActivityChanged(previous: GameStateSnapshot | null, current:
     previous.inning !== current.inning ||
     previous.isTopInning !== current.isTopInning ||
     previous.outs !== current.outs ||
+    (previous.balls ?? null) !== (current.balls ?? null) ||
+    (previous.strikes ?? null) !== (current.strikes ?? null) ||
     previous.onFirst !== current.onFirst ||
     previous.onSecond !== current.onSecond ||
     previous.onThird !== current.onThird ||
+    (previous.batterName ?? null) !== (current.batterName ?? null) ||
+    (previous.pitcherName ?? null) !== (current.pitcherName ?? null) ||
     previous.status !== current.status ||
     previous.lastPlay !== current.lastPlay ||
     previous.abstractState !== current.abstractState

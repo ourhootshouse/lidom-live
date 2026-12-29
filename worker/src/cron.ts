@@ -1,5 +1,13 @@
 import { pruneExpiredSessions } from "./auth";
-import { createApnsClient, deviceWantsEvent, formatAlertPayload, formatLiveActivityPayload, type ApnsClient } from "./apns";
+import {
+  apnsConfigured,
+  createApnsClient,
+  deviceWantsEvent,
+  formatAlertPayload,
+  formatLiveActivityPayload,
+  missingApnsSecrets,
+  type ApnsClient,
+} from "./apns";
 import { pruneExpiredCache } from "./cache";
 import {
   deleteDevice,
@@ -12,8 +20,8 @@ import {
 } from "./db";
 import { diffGameState, isFinalState, isOutsideActiveGameWindow, liveActivityChanged } from "./diff";
 import type { AppEnv } from "./env";
-import { createMlbFetcher, schedulePath, type MlbFetcher } from "./mlb";
-import { flattenSchedule, snapshotFromScoreGame } from "./normalize";
+import { createMlbFetcher, playByPlayPath, schedulePath, type MlbFetcher } from "./mlb";
+import { flattenSchedule, lastPlayDescription, normalizePlays, snapshotFromScoreGame } from "./normalize";
 import { pruneExpiredRateLimits } from "./rateLimit";
 import type { GameStateSnapshot } from "./types";
 
@@ -76,6 +84,16 @@ export async function runScheduledPoll(env: AppEnv, deps: CronDeps = {}): Promis
 
   const mlb = deps.mlb ?? createMlbFetcher(env);
   const apns = deps.apns ?? createApnsClient(env);
+  const canSendApns = Boolean(deps.apns) || apnsConfigured(env);
+  if (!canSendApns) {
+    console.warn(
+      JSON.stringify({
+        message: "apns not configured; remote alerts and Live Activity pushes skipped",
+        missing: missingApnsSecrets(env),
+      }),
+    );
+  }
+
   const date = todayAst(now);
   const schedule = await mlb(schedulePath(env, { date }));
   const games = flattenSchedule(schedule);
@@ -87,6 +105,22 @@ export async function runScheduledPoll(env: AppEnv, deps: CronDeps = {}): Promis
   for (const game of games) {
     const current = snapshotFromScoreGame(game) as GameStateSnapshot;
     const previous = await getGameState(env.DB, game.gamePk);
+    const activities = await liveActivitiesForGame(env.DB, game.gamePk);
+
+    // Enrich pinned live/final games with latest play, batter, and pitcher for Live Activities.
+    if (activities.length > 0 && (current.abstractState === "Live" || current.abstractState === "Final" || isFinalState(current))) {
+      try {
+        const pbp = await mlb(playByPlayPath(game.gamePk));
+        const plays = normalizePlays(pbp);
+        const latest = plays[0];
+        current.lastPlay = lastPlayDescription(plays, pbp) ?? previous?.lastPlay ?? null;
+        current.batterName = latest?.batter ?? previous?.batterName ?? null;
+        current.pitcherName = latest?.pitcher ?? previous?.pitcherName ?? null;
+      } catch (error) {
+        console.warn(JSON.stringify({ message: "playByPlay enrichment failed", gamePk: game.gamePk, error: String(error) }));
+      }
+    }
+
     const gameEvents = diffGameState(previous, current);
     events += gameEvents.length;
 
@@ -102,12 +136,23 @@ export async function runScheduledPoll(env: AppEnv, deps: CronDeps = {}): Promis
           const result = await apns.sendAlert(device.deviceToken, formatAlertPayload(event), device.sandbox);
           if (result.ok) alertsSent += 1;
           else if (isDeadApnsToken(result)) await deleteDevice(env.DB, device.deviceToken);
+          else if (canSendApns) {
+            console.warn(
+              JSON.stringify({
+                message: "apns alert failed",
+                gamePk: game.gamePk,
+                status: result.status,
+                reason: result.reason,
+                sandbox: device.sandbox,
+                tokenPrefix: device.deviceToken.slice(0, 8),
+              }),
+            );
+          }
         }
       }
     }
 
-    if (liveActivityChanged(previous, current)) {
-      const activities = await liveActivitiesForGame(env.DB, game.gamePk);
+    if (liveActivityChanged(previous, current) && activities.length > 0) {
       const liveEvent = isFinalState(current) ? "end" : "update";
       if (current.abstractState === "Live" || current.abstractState === "Final" || isFinalState(current)) {
         for (const activity of activities) {
@@ -118,6 +163,18 @@ export async function runScheduledPoll(env: AppEnv, deps: CronDeps = {}): Promis
           );
           if (result.ok) liveActivitiesSent += 1;
           else if (isDeadApnsToken(result)) await deleteLiveActivity(env.DB, activity.activityPushToken);
+          else if (canSendApns) {
+            console.warn(
+              JSON.stringify({
+                message: "apns live activity failed",
+                gamePk: game.gamePk,
+                status: result.status,
+                reason: result.reason,
+                sandbox: activity.sandbox,
+                tokenPrefix: activity.activityPushToken.slice(0, 8),
+              }),
+            );
+          }
         }
       }
     }
@@ -133,6 +190,7 @@ export async function runScheduledPoll(env: AppEnv, deps: CronDeps = {}): Promis
       events,
       alertsSent,
       liveActivitiesSent,
+      apnsConfigured: canSendApns,
     }),
   );
 

@@ -66,6 +66,10 @@ describe("game-state diffing", () => {
     const current = state({ ...previous, outs: 2, onFirst: false, onSecond: true, lastPlay: "Groundout" });
     expect(liveActivityChanged(previous, current)).toBe(true);
     expect(liveActivityChanged(previous, previous)).toBe(false);
+    expect(liveActivityChanged(previous, state({ ...previous, balls: 2 }))).toBe(true);
+    expect(liveActivityChanged(previous, state({ ...previous, strikes: 1 }))).toBe(true);
+    expect(liveActivityChanged(previous, state({ ...previous, batterName: "Juan Soto" }))).toBe(true);
+    expect(liveActivityChanged(previous, state({ ...previous, pitcherName: "Sandy Alcantara" }))).toBe(true);
   });
 
   it("no-ops outside the AST active window unless a game is live", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAlertPayload, formatLiveActivityPayload } from "../src/apns";
+import { formatAlertPayload, formatLiveActivityPayload, missingApnsSecrets } from "../src/apns";
 import { decodeJwtPart, signApnsJwt } from "../src/jwt";
 import type { GameEvent, GameStateSnapshot } from "../src/types";
 
@@ -73,6 +73,8 @@ describe("APNs JWT signing and payload formatting", () => {
     const update = formatLiveActivityPayload(snapshot, "update", 1_800_000_100);
     expect(update.aps.event).toBe("update");
     expect(update.aps.timestamp).toBe(1_800_000_100);
+    expect(update.aps["stale-date"]).toBe(1_800_000_100 + 180);
+    expect(update.aps["content-state"].updatedAt).toBe(1_800_000_100);
     expect(update.aps["content-state"]).toMatchObject({
       awayScore: 3,
       homeScore: 2,
@@ -88,5 +90,11 @@ describe("APNs JWT signing and payload formatting", () => {
     expect(end.aps.event).toBe("end");
     expect(end.aps["dismissal-date"]).toBe(1_800_000_200 + 1800);
     expect(end.aps["content-state"].status).toBe("Final");
+    expect(end.aps["stale-date"]).toBeUndefined();
+  });
+
+  it("reports missing APNs secrets clearly", () => {
+    expect(missingApnsSecrets({} as never)).toEqual(["APNS_KEY", "APNS_KEY_ID", "APNS_TEAM_ID"]);
+    expect(missingApnsSecrets({ APNS_KEY: "k", APNS_TEAM_ID: "t" } as never)).toEqual(["APNS_KEY_ID"]);
   });
 });

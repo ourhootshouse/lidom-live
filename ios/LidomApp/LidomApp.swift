@@ -15,7 +15,9 @@ struct LidomApp: App {
         let client = APIClient()
         api = client
         _push = StateObject(wrappedValue: PushNotificationManager(api: client))
-        _liveActivities = StateObject(wrappedValue: LiveActivityManager(api: client))
+        let laManager = LiveActivityManager(api: client)
+        laManager.registerBackgroundRefresh()
+        _liveActivities = StateObject(wrappedValue: laManager)
         _auth = StateObject(wrappedValue: AuthStore(api: client))
         _narration = StateObject(wrappedValue: NarrationManager(api: client))
     }
@@ -35,6 +37,7 @@ struct LidomApp: App {
                     push.attach(preferences: preferences)
                     liveActivities.attach(preferences: preferences)
                     narration.attach(preferences: preferences)
+                    narration.attach(liveActivities: liveActivities)
                     LidomAppDelegate.pushManager = push
                     api.configure(baseURLString: preferences.backendURL, useMockData: preferences.useMockData)
                     AdManager.shared.start()
@@ -49,6 +52,9 @@ struct LidomApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         AdManager.shared.handleBecameActive(onboardingComplete: preferences.hasCompletedOnboarding)
+                        Task { await liveActivities.handleAppBecameActive() }
+                    } else if phase == .background {
+                        liveActivities.handleAppEnteredBackground()
                     }
                 }
                 .onChange(of: preferences.hasCompletedOnboarding) { _, completed in

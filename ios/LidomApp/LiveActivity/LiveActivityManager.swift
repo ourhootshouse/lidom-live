@@ -1,9 +1,12 @@
 import ActivityKit
+import BackgroundTasks
 import Foundation
 
 @MainActor
 final class LiveActivityManager: ObservableObject {
     static let previewGamePk = -999_001
+    static let bgRefreshTaskIdentifier = "com.ourhootshouse.lidom.liveactivity.refresh"
+    static let staleInterval: TimeInterval = 180
 
     @Published var activeGamePks: Set<Int> = []
     @Published var isPreviewActive: Bool = false
@@ -13,6 +16,8 @@ final class LiveActivityManager: ObservableObject {
     private let api: APIClient
     private weak var preferences: PreferencesStore?
     private var tokenTasks: [Int: Task<Void, Never>] = [:]
+    private var foregroundRefreshTask: Task<Void, Never>?
+    private var bgTaskRegistered = false
 
     init(api: APIClient) {
         self.api = api
@@ -21,6 +26,45 @@ final class LiveActivityManager: ObservableObject {
 
     func attach(preferences: PreferencesStore) {
         self.preferences = preferences
+        reattachExistingActivities()
+    }
+
+    func registerBackgroundRefresh() {
+        guard !bgTaskRegistered else { return }
+        bgTaskRegistered = true
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.bgRefreshTaskIdentifier, using: nil) { [weak self] task in
+            guard let refreshTask = task as? BGAppRefreshTask else {
+                task.setTaskCompleted(success: false)
+                return
+            }
+            Task { @MainActor [weak self] in
+                guard let self else {
+                    refreshTask.setTaskCompleted(success: false)
+                    return
+                }
+                await self.handleBackgroundRefresh(refreshTask)
+            }
+        }
+    }
+
+    func handleAppBecameActive() async {
+        refreshActive()
+        reattachExistingActivities()
+        if hasPinnedRealGames {
+            await refreshAllPinnedGames()
+            startForegroundRefreshLoop()
+        }
+    }
+
+    func handleAppEnteredBackground() {
+        stopForegroundRefreshLoop()
+        if hasPinnedRealGames {
+            scheduleBackgroundRefresh()
+        }
+    }
+
+    private var hasPinnedRealGames: Bool {
+        activeGamePks.contains { $0 != Self.previewGamePk }
     }
 
     func refreshActive() {
@@ -68,12 +112,14 @@ final class LiveActivityManager: ObservableObject {
         do {
             let activity = try Activity.request(
                 attributes: attributes,
-                content: .init(state: state, staleDate: Date().addingTimeInterval(90)),
+                content: .init(state: state, staleDate: Date().addingTimeInterval(Self.staleInterval)),
                 pushType: .token
             )
             lastError = nil
             refreshActive()
             observePushToken(activity)
+            startForegroundRefreshLoop()
+            scheduleBackgroundRefresh()
         } catch {
             lastError = error.localizedDescription
         }
@@ -87,12 +133,15 @@ final class LiveActivityManager: ObservableObject {
     ) async {
         let state = contentState(from: game, lastPlay: lastPlay, batterName: batterName, pitcherName: pitcherName)
         for activity in Activity<LidomGameAttributes>.activities where activity.attributes.gamePk == game.gamePk {
-            await activity.update(.init(state: state, staleDate: Date().addingTimeInterval(90)))
+            await activity.update(.init(state: state, staleDate: Date().addingTimeInterval(Self.staleInterval)))
             if game.isFinal {
                 await activity.end(.init(state: state, staleDate: nil), dismissalPolicy: .default)
             }
         }
         refreshActive()
+        if !hasPinnedRealGames {
+            stopForegroundRefreshLoop()
+        }
     }
 
     func updateLocally(detail: GameDetail) async {
@@ -116,12 +165,32 @@ final class LiveActivityManager: ObservableObject {
             updatedAt: Date()
         )
         for activity in Activity<LidomGameAttributes>.activities where activity.attributes.gamePk == detail.gamePk {
-            await activity.update(.init(state: state, staleDate: Date().addingTimeInterval(90)))
+            await activity.update(.init(state: state, staleDate: Date().addingTimeInterval(Self.staleInterval)))
             if detail.abstractState == "Final" {
                 await activity.end(.init(state: state, staleDate: nil), dismissalPolicy: .default)
             }
         }
         refreshActive()
+        if !hasPinnedRealGames {
+            stopForegroundRefreshLoop()
+        }
+    }
+
+    func refreshAllPinnedGames() async {
+        refreshActive()
+        let realPks = activeGamePks.filter { $0 != Self.previewGamePk }
+        guard !realPks.isEmpty else { return }
+        if let preferences {
+            api.configure(baseURLString: preferences.backendURL, useMockData: preferences.useMockData)
+        }
+        for gamePk in realPks {
+            do {
+                let detail = try await api.game(gamePk: gamePk)
+                await updateLocally(detail: detail)
+            } catch {
+                // Keep existing state; next refresh cycle or APNs push will retry.
+            }
+        }
     }
 
     func end(gamePk: Int) async {
@@ -135,6 +204,9 @@ final class LiveActivityManager: ObservableObject {
         tokenTasks[gamePk]?.cancel()
         tokenTasks[gamePk] = nil
         refreshActive()
+        if !hasPinnedRealGames {
+            stopForegroundRefreshLoop()
+        }
     }
 
     // MARK: - Settings Preview Tool (works offline / between live games)
@@ -202,6 +274,62 @@ final class LiveActivityManager: ObservableObject {
 
     private var currentLanguageCode: String {
         preferences?.language.rawValue ?? L10n.language.rawValue
+    }
+
+    private func reattachExistingActivities() {
+        for activity in Activity<LidomGameAttributes>.activities {
+            let gamePk = activity.attributes.gamePk
+            guard gamePk != Self.previewGamePk else { continue }
+            if let existingToken = activity.pushToken {
+                let hex = existingToken.map { String(format: "%02x", $0) }.joined()
+                Task { [weak self] in
+                    await self?.register(token: hex, gamePk: gamePk)
+                }
+            }
+            if tokenTasks[gamePk] == nil {
+                observePushToken(activity)
+            }
+        }
+    }
+
+    private func startForegroundRefreshLoop() {
+        guard foregroundRefreshTask == nil, hasPinnedRealGames else { return }
+        foregroundRefreshTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 20_000_000_000)
+                if Task.isCancelled { break }
+                guard let self, self.hasPinnedRealGames else { break }
+                await self.refreshAllPinnedGames()
+            }
+            await MainActor.run { [weak self] in
+                self?.foregroundRefreshTask = nil
+            }
+        }
+    }
+
+    private func stopForegroundRefreshLoop() {
+        foregroundRefreshTask?.cancel()
+        foregroundRefreshTask = nil
+    }
+
+    private func scheduleBackgroundRefresh() {
+        let request = BGAppRefreshTaskRequest(identifier: Self.bgRefreshTaskIdentifier)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 60)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+
+    private func handleBackgroundRefresh(_ task: BGAppRefreshTask) async {
+        let work = Task { @MainActor [weak self] in
+            await self?.refreshAllPinnedGames()
+        }
+        task.expirationHandler = {
+            work.cancel()
+        }
+        await work.value
+        if hasPinnedRealGames {
+            scheduleBackgroundRefresh()
+        }
+        task.setTaskCompleted(success: !work.isCancelled)
     }
 
     private func observePushToken(_ activity: Activity<LidomGameAttributes>) {

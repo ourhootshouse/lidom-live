@@ -68,9 +68,12 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         NSSupportsLiveActivities: true
         NSSupportsLiveActivitiesFrequentUpdates: true
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.ourhootshouse.lidom.liveactivity.refresh
         UIBackgroundModes:
           - remote-notification
           - audio
+          - fetch
         ITSAppUsesNonExemptEncryption: false
         # Google's official iOS test AdMob App ID. Swap this one value for Joshua's live AdMob App ID.
         GADApplicationIdentifier: "ca-app-pub-3940256099942544~1458002511"

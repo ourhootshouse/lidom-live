@@ -28,6 +28,7 @@ export interface LiveActivityPayload {
     timestamp: number;
     event: "update" | "end";
     "content-state": LiveActivityContentState;
+    "stale-date"?: number;
     "dismissal-date"?: number;
   };
 }
@@ -38,8 +39,16 @@ export function resetJwtCache(): void {
   cachedJwt = null;
 }
 
+export function missingApnsSecrets(env: AppEnv): string[] {
+  const missing: string[] = [];
+  if (!env.APNS_KEY) missing.push("APNS_KEY");
+  if (!env.APNS_KEY_ID) missing.push("APNS_KEY_ID");
+  if (!env.APNS_TEAM_ID) missing.push("APNS_TEAM_ID");
+  return missing;
+}
+
 export function apnsConfigured(env: AppEnv): boolean {
-  return Boolean(env.APNS_KEY && env.APNS_KEY_ID && env.APNS_TEAM_ID);
+  return missingApnsSecrets(env).length === 0;
 }
 
 async function providerToken(env: AppEnv): Promise<string> {
@@ -134,10 +143,12 @@ export function formatLiveActivityPayload(
     aps: {
       timestamp: nowSeconds,
       event,
-      "content-state": contentStateFromGame(state),
+      "content-state": contentStateFromGame(state, nowSeconds),
     },
   };
-  if (event === "end") {
+  if (event === "update") {
+    payload.aps["stale-date"] = nowSeconds + 180;
+  } else {
     payload.aps["dismissal-date"] = nowSeconds + 60 * 30;
   }
   return payload;

@@ -142,6 +142,7 @@ struct LockScreenLiveActivityView: View {
     private var attrs: LidomGameAttributes { context.attributes }
     private var isLive: Bool { DominicanPlayCopy.isLiveStatus(state.status) }
     private var isFinal: Bool { DominicanPlayCopy.isFinalStatus(state.status) }
+    private var showStale: Bool { context.isStale && !isFinal }
 
     var body: some View {
         ZStack {
@@ -155,21 +156,35 @@ struct LockScreenLiveActivityView: View {
                 // Top Bar: Pulsing Live Dot + Status | Inning Pill | LIDOM tag
                 HStack(spacing: 8) {
                     HStack(spacing: 5) {
-                        if isLive {
+                        if showStale {
+                            Circle()
+                                .fill(Color(hex: "#F5B700"))
+                                .frame(width: 7, height: 7)
+                        } else if isLive {
                             Circle()
                                 .fill(Color(hex: "#FF3B30"))
                                 .frame(width: 7, height: 7)
                                 .shadow(color: Color(hex: "#FF3B30").opacity(0.85), radius: 4)
                         }
-                        Text(DominicanPlayCopy.statusBadge(state.status, language: state.language))
-                            .font(.system(size: 10, weight: .heavy))
-                            .tracking(0.8)
-                            .foregroundStyle(isLive ? Color(hex: "#FF5E57") : Color.white.opacity(0.75))
+                        Text(
+                            showStale
+                                ? (DominicanPlayCopy.isSpanish(state.language) ? "SIN ACTUALIZAR" : "STALE")
+                                : DominicanPlayCopy.statusBadge(state.status, language: state.language)
+                        )
+                        .font(.system(size: 10, weight: .heavy))
+                        .tracking(0.8)
+                        .foregroundStyle(
+                            showStale
+                                ? Color(hex: "#F5B700")
+                                : (isLive ? Color(hex: "#FF5E57") : Color.white.opacity(0.75))
+                        )
                     }
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3.5)
                     .background(
-                        (isLive ? Color(hex: "#FF3B30").opacity(0.16) : Color.white.opacity(0.09)),
+                        (showStale
+                            ? Color(hex: "#F5B700").opacity(0.16)
+                            : (isLive ? Color(hex: "#FF3B30").opacity(0.16) : Color.white.opacity(0.09))),
                         in: Capsule()
                     )
 

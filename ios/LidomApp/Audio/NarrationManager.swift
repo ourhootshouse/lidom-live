@@ -16,6 +16,7 @@ final class NarrationManager: NSObject, ObservableObject {
 
     private let api: APIClient
     private weak var preferences: PreferencesStore?
+    private weak var liveActivities: LiveActivityManager?
     private let synthesizer = AVSpeechSynthesizer()
     private var pollTask: Task<Void, Never>?
 
@@ -34,6 +35,10 @@ final class NarrationManager: NSObject, ObservableObject {
 
     func attach(preferences: PreferencesStore) {
         self.preferences = preferences
+    }
+
+    func attach(liveActivities: LiveActivityManager) {
+        self.liveActivities = liveActivities
     }
 
     func start(detail: GameDetail) {
@@ -96,6 +101,9 @@ final class NarrationManager: NSObject, ObservableObject {
             guard activeGamePk == gamePk else { return }
             activeDetail = fresh
             updateNowPlaying(detail: fresh)
+            if let liveActivities, liveActivities.isPinned(gamePk: gamePk) {
+                await liveActivities.updateLocally(detail: fresh)
+            }
 
             let language = preferences?.language ?? .spanish
             let detailLevel = preferences?.audioDetailLevel ?? .keyPlays

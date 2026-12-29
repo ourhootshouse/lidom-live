@@ -6,6 +6,7 @@ struct ScoresView: View {
     @EnvironmentObject private var liveActivities: LiveActivityManager
     @EnvironmentObject private var push: PushNotificationManager
     @StateObject private var model: ScoresViewModel
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var pickem: PickemViewModel
     @State private var showTeamSwitcher = false
     @State private var showPickemSheet = false
@@ -118,6 +119,20 @@ struct ScoresView: View {
                     await liveActivities.updateLocally(game: game)
                 }
             }
+            .task {
+                // Auto-refresh the score list every 30 seconds while games on this date
+                // are live or still to be played. Cancelled when the view disappears.
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 30_000_000_000)
+                    guard !Task.isCancelled else { break }
+                    await refreshLiveScores()
+                }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    Task { await refreshLiveScores() }
+                }
+            }
             .onChange(of: model.selectedDate) { _, newDate in
                 Task {
                     await model.load(preferences: preferences)
@@ -213,6 +228,13 @@ struct ScoresView: View {
             return TeamPalette.color(id: team.id, fallbackHex: team.primaryColor)
         }
         return LidomTheme.accent
+    }
+    private func refreshLiveScores() async {
+        guard scenePhase == .active, model.hasGamesToWatch else { return }
+        await model.refreshScores(preferences: preferences)
+        for game in model.games where liveActivities.isPinned(gamePk: game.gamePk) {
+            await liveActivities.updateLocally(game: game)
+        }
     }
 }
 

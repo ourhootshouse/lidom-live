@@ -6,6 +6,7 @@ struct GameDetailView: View {
     @EnvironmentObject private var auth: AuthStore
     @EnvironmentObject private var narration: NarrationManager
     @StateObject private var model: GameDetailViewModel
+    @Environment(\.scenePhase) private var scenePhase
     @State private var commentDraft = ""
     @State private var needsNickname = false
     let previewGame: ScoreGame?
@@ -79,11 +80,48 @@ struct GameDetailView: View {
         .onDisappear {
             AdManager.shared.suppressRootBanner = false
         }
+        .task {
+            // Auto-refresh live games every 15 seconds while this page is visible.
+            // The task is cancelled automatically when the view disappears.
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                guard !Task.isCancelled else { break }
+                await refreshIfLive()
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { await refreshIfLive(force: true) }
+            }
+        }
         .refreshable {
             await model.load(preferences: preferences)
             if let detail = model.detail, liveActivities.isPinned(gamePk: detail.gamePk) {
                 await liveActivities.updateLocally(detail: detail)
             }
+        }
+    }
+
+    private var isLiveGame: Bool {
+        if let detail = model.detail { return detail.abstractState == "Live" }
+        return previewGame?.isLive ?? false
+    }
+
+    /// Refreshes the game while it is live. On returning to the foreground,
+    /// also refresh once if the game has not finished, so a game that started while
+    /// the app was in the background shows current data.
+    private func refreshIfLive(force: Bool = false) async {
+        guard scenePhase == .active else { return }
+        let shouldRefresh: Bool
+        if let detail = model.detail {
+            shouldRefresh = detail.abstractState == "Live" || (force && detail.abstractState != "Final")
+        } else {
+            shouldRefresh = isLiveGame
+        }
+        guard shouldRefresh else { return }
+        await model.refreshLive(preferences: preferences)
+        if let detail = model.detail, liveActivities.isPinned(gamePk: detail.gamePk) {
+            await liveActivities.updateLocally(detail: detail)
         }
     }
 

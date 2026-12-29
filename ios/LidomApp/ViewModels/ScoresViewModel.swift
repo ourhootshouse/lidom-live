@@ -59,4 +59,24 @@ final class ScoresViewModel: ObservableObject {
         }
         isLoading = false
     }
+
+    /// Background refresh of the score list only (standings/records are static and not refetched).
+    /// Keeps the current list if the request fails and avoids republishing identical data.
+    func refreshScores(preferences: PreferencesStore) async {
+        api.configure(baseURLString: preferences.backendURL, useMockData: preferences.useMockData)
+        let requestedDate = dateString
+        do {
+            let response = try await api.scores(date: requestedDate)
+            guard !Task.isCancelled, requestedDate == dateString else { return }
+            if response.games != games { games = response.games }
+            if errorMessage != nil { errorMessage = nil }
+        } catch {
+            // Keep the last good list.
+        }
+    }
+
+    /// True when something on this date can still change: a live game, or a game not yet final.
+    var hasGamesToWatch: Bool {
+        games.contains { !$0.isFinal }
+    }
 }

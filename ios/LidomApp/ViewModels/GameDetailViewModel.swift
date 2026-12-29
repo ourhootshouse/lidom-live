@@ -51,6 +51,24 @@ final class GameDetailViewModel: ObservableObject {
         await loadComments(preferences: preferences)
     }
 
+    /// Background refresh for live games: updates score, linescore, count, bases, plays and box
+    /// without toggling the loading state, reloading comments, or replacing data on failure.
+    @discardableResult
+    func refreshLive(preferences: PreferencesStore) async -> Bool {
+        api.configure(baseURLString: preferences.backendURL, useMockData: preferences.useMockData)
+        do {
+            let fresh = try await api.game(gamePk: gamePk)
+            guard !Task.isCancelled else { return false }
+            if errorMessage != nil { errorMessage = nil }
+            guard fresh != detail else { return false }
+            detail = fresh
+            return true
+        } catch {
+            // Keep showing the last good data; the next tick tries again.
+            return false
+        }
+    }
+
     func loadComments(preferences: PreferencesStore) async {
         api.configure(baseURLString: preferences.backendURL, useMockData: preferences.useMockData)
         isLoadingComments = true

@@ -318,7 +318,7 @@ struct FavoriteHeroCard: View {
     private var centerStatus: some View {
         VStack(spacing: 6) {
             if game.isLive, let linescore = game.linescore {
-                Text("\((linescore.isTopInning ?? true) ? "▲" : "▼") \(linescore.currentInningOrdinal ?? "")")
+                Text(DominicanPlayCopy.inningPill(inning: linescore.currentInning ?? 0, isTop: linescore.isTopInning ?? true, language: L10n.language.rawValue))
                     .font(.caption.weight(.heavy).monospacedDigit())
                 BaseDiamondView(
                     onFirst: linescore.onFirst,

@@ -98,7 +98,7 @@ final class AuthStore: ObservableObject {
             needsUsernameSetup = false
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = LocalizedErrors.message(for: error)
             return false
         }
     }
@@ -121,7 +121,7 @@ final class AuthStore: ObservableObject {
             }
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = LocalizedErrors.message(for: error)
             return false
         }
     }
@@ -132,7 +132,7 @@ final class AuthStore: ObservableObject {
             if let authErr = error as? ASAuthorizationError, authErr.code == .canceled {
                 return false
             }
-            errorMessage = error.localizedDescription
+            errorMessage = LocalizedErrors.message(for: error)
             return false
         case .success(let auth):
             guard let credential = auth.credential as? ASAuthorizationAppleIDCredential,
@@ -161,7 +161,7 @@ final class AuthStore: ObservableObject {
                 }
                 return true
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = LocalizedErrors.message(for: error)
                 return false
             }
         }
@@ -178,7 +178,7 @@ final class AuthStore: ObservableObject {
             needsUsernameSetup = false
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = LocalizedErrors.message(for: error)
             return false
         }
     }
@@ -214,7 +214,7 @@ final class AuthStore: ObservableObject {
             needsUsernameSetup = false
             return true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = LocalizedErrors.message(for: error)
             return false
         }
     }

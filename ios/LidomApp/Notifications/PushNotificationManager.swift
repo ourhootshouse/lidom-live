@@ -33,7 +33,7 @@ final class PushNotificationManager: NSObject, ObservableObject, UNUserNotificat
                 UIApplication.shared.registerForRemoteNotifications()
             }
         } catch {
-            lastError = error.localizedDescription
+            lastError = LocalizedErrors.message(for: error)
         }
     }
 
@@ -56,7 +56,7 @@ final class PushNotificationManager: NSObject, ObservableObject, UNUserNotificat
                 sandbox: isSandbox
             )
         } catch {
-            lastError = error.localizedDescription
+            lastError = LocalizedErrors.message(for: error)
         }
     }
 
@@ -81,7 +81,48 @@ final class PushNotificationManager: NSObject, ObservableObject, UNUserNotificat
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        [.banner, .sound, .badge]
+        let original = notification.request.content
+        guard notification.request.trigger is UNPushNotificationTrigger,
+              let localized = Self.localizedAlert(original) else {
+            return [.banner, .sound, .badge]
+        }
+        let content = UNMutableNotificationContent()
+        content.title = localized.0
+        content.body = localized.1
+        content.sound = original.sound
+        content.threadIdentifier = original.threadIdentifier
+        content.userInfo = original.userInfo
+        do {
+            try await center.add(UNNotificationRequest(
+                identifier: notification.request.identifier + ".localized",
+                content: content,
+                trigger: nil
+            ))
+            return []
+        } catch {
+            return [.banner, .sound, .badge]
+        }
+    }
+
+    private static func localizedAlert(_ content: UNNotificationContent) -> (String, String)? {
+        guard L10n.language == .spanish,
+              let type = content.userInfo["eventType"] as? String else { return nil }
+        switch type {
+        case "gameStart":
+            var body = content.body
+            if body.hasSuffix(" is underway.") {
+                let matchup = String(body.dropLast(" is underway.".count))
+                    .replacingOccurrences(of: " @ ", with: " contra ")
+                body = "Comenzó el juego \(matchup)."
+            }
+            return ("Comenzó el juego", body)
+        case "scoreChange":
+            return ("Cambio en el marcador", content.body)
+        case "finalScore":
+            return ("Final", content.body)
+        default:
+            return nil
+        }
     }
 }
 
@@ -96,7 +137,7 @@ final class LidomAppDelegate: NSObject, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         Task { @MainActor in
-            LidomAppDelegate.pushManager?.lastError = error.localizedDescription
+            LidomAppDelegate.pushManager?.lastError = LocalizedErrors.message(for: error)
         }
     }
 }

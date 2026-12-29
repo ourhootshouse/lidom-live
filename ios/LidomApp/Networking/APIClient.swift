@@ -14,9 +14,9 @@ enum APIError: LocalizedError {
         switch self {
         case .invalidURL: return L10n.invalidBackendURL
         case .badStatus(let code, let message):
-            if let message, !message.isEmpty { return message }
+            if let message, !message.isEmpty { return LocalizedErrors.server(message, status: code) }
             return L10n.serverReturnedHTTP(code)
-        case .decoding(let error): return L10n.couldNotDecode(error.localizedDescription)
+        case .decoding: return L10n.couldNotDecode(L10n.pick("formato inesperado", "unexpected format"))
         }
     }
 }

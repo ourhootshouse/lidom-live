@@ -105,7 +105,8 @@ final class LiveActivityManager: ObservableObject {
             homeAbbrev: game.home.abbreviation,
             homeName: game.home.shortName,
             awayColorHex: TeamPalette.hex(id: game.away.id, fallback: game.away.primaryColor),
-            homeColorHex: TeamPalette.hex(id: game.home.id, fallback: game.home.primaryColor)
+            homeColorHex: TeamPalette.hex(id: game.home.id, fallback: game.home.primaryColor),
+            language: currentLanguageCode
         )
         let state = contentState(from: game, lastPlay: lastPlay, batterName: batterName, pitcherName: pitcherName)
 
@@ -121,7 +122,7 @@ final class LiveActivityManager: ObservableObject {
             startForegroundRefreshLoop()
             scheduleBackgroundRefresh()
         } catch {
-            lastError = error.localizedDescription
+            lastError = LocalizedErrors.message(for: error)
         }
     }
 
@@ -230,7 +231,8 @@ final class LiveActivityManager: ObservableObject {
             homeAbbrev: "ESC",
             homeName: "Escogido",
             awayColorHex: TeamPalette.hex(id: 672, fallback: "#003087"),
-            homeColorHex: TeamPalette.hex(id: 671, fallback: "#C8102E")
+            homeColorHex: TeamPalette.hex(id: 671, fallback: "#C8102E"),
+            language: currentLanguageCode
         )
 
         do {
@@ -243,7 +245,7 @@ final class LiveActivityManager: ObservableObject {
             lastError = nil
             refreshActive()
         } catch {
-            lastError = error.localizedDescription
+            lastError = LocalizedErrors.message(for: error)
         }
     }
 
@@ -361,7 +363,7 @@ final class LiveActivityManager: ObservableObject {
                 }()
             )
         } catch {
-            lastError = error.localizedDescription
+            lastError = LocalizedErrors.message(for: error)
         }
     }
 

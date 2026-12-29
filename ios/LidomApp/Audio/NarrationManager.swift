@@ -378,11 +378,11 @@ final class NarrationManager: NSObject, ObservableObject {
             } else if lower.contains("lines out") || lower.contains("lineout") {
                 sentence = "Línea de out de \(batter)."
             } else if lower.contains("stolen base") || lower.contains("steals") {
-                sentence = "¡Base robada! \(desc)"
+                sentence = "¡Base robada! \(PlayTranslation.spanish(desc))"
             } else if lower.contains("error") {
                 sentence = "Error en la jugada. \(batter) llega a base."
             } else {
-                sentence = desc.isEmpty ? "Jugada de \(batter)." : desc
+                sentence = desc.isEmpty ? "Jugada de \(batter)." : PlayTranslation.spanish(desc)
             }
         } else {
             if lower.contains("double play") {

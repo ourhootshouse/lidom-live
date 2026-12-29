@@ -550,6 +550,21 @@ struct NewsItem: Codable, Identifiable, Hashable {
     let isLeague: Bool
     let category: String
     let imageUrl: String?
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        kind = try container.decode(String.self, forKey: .kind)
+        title = NewsContent.decodeHTMLEntities(try container.decode(String.self, forKey: .title))
+        snippet = NewsContent.decodeHTMLEntities(try container.decode(String.self, forKey: .snippet))
+        source = try container.decode(String.self, forKey: .source)
+        url = try container.decodeIfPresent(String.self, forKey: .url)
+        publishedAt = try container.decode(String.self, forKey: .publishedAt)
+        teamIds = try container.decode([Int].self, forKey: .teamIds)
+        isLeague = try container.decode(Bool.self, forKey: .isLeague)
+        category = try container.decode(String.self, forKey: .category)
+        imageUrl = try container.decodeIfPresent(String.self, forKey: .imageUrl)
+    }
 }
 
 struct NewsResponse: Codable {

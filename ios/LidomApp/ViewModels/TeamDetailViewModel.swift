@@ -50,7 +50,7 @@ final class TeamDetailViewModel: ObservableObject {
             )
             games = response.games
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = LocalizedErrors.message(for: error)
             if games.isEmpty { games = MockData.games.filter { $0.involves(teamId: team.id) } }
         }
         isLoading = false

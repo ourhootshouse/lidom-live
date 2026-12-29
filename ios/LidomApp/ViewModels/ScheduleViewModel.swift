@@ -41,7 +41,7 @@ final class ScheduleViewModel: ObservableObject {
             )
             games = response.games
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = LocalizedErrors.message(for: error)
         }
         isLoading = false
     }

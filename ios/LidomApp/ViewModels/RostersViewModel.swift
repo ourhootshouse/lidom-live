@@ -77,7 +77,7 @@ final class RostersViewModel: ObservableObject {
         do {
             roster = try await api.roster(teamId: teamId, season: "2026")
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = LocalizedErrors.message(for: error)
             roster = MockData.roster
         }
         isLoading = false

@@ -147,7 +147,7 @@ struct GameDetailView: View {
                 teamHero(detail.away, score: detail.away.score)
                 VStack(spacing: 8) {
                     if let linescore = detail.linescore, detail.abstractState == "Live" {
-                        Text("\((linescore.isTopInning ?? true) ? "▲" : "▼") \(linescore.currentInningOrdinal ?? "\(linescore.currentInning ?? 0)")")
+                        Text(DominicanPlayCopy.inningPill(inning: linescore.currentInning ?? 0, isTop: linescore.isTopInning ?? true, language: preferences.language.rawValue))
                             .font(.caption.weight(.heavy).monospacedDigit())
                             .foregroundStyle(.white)
                         BaseDiamondView(
@@ -296,7 +296,7 @@ struct GameDetailView: View {
                 }
             }
             if let lastPlay = detail.lastPlay {
-                Text(lastPlay)
+                Text(DominicanPlayCopy.localizePlay(lastPlay, language: preferences.language.rawValue) ?? lastPlay)
                     .font(.subheadline)
                     .foregroundStyle(LidomTheme.muted)
             }
@@ -328,7 +328,7 @@ struct GameDetailView: View {
             Text(L10n.batting)
                 .font(.headline)
                 .foregroundStyle(LidomTheme.text)
-            statHeader(["AB", L10n.runsAbbr, "H", "RBI", "BB", "SO", "AVG"])
+            statHeader([L10n.pick("VB", "AB"), L10n.runsAbbr, "H", L10n.pick("CI", "RBI"), "BB", "SO", L10n.pick("AVE", "AVG")])
             ForEach(team.batting) { batter in
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -371,7 +371,7 @@ struct GameDetailView: View {
             Text(L10n.pitching)
                 .font(.headline)
                 .foregroundStyle(LidomTheme.text)
-            statHeader(["IP", "H", L10n.runsAbbr, "ER", "BB", "SO", "ERA"])
+            statHeader([L10n.pick("EL", "IP"), "H", L10n.runsAbbr, L10n.pick("CL", "ER"), "BB", "SO", L10n.pick("PCL", "ERA")])
             ForEach(team.pitching) { pitcher in
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -385,7 +385,7 @@ struct GameDetailView: View {
                             }
                         }
                         if let summary = pitcher.summary {
-                            Text(summary)
+                            Text(L10n.pitchingSummary(summary))
                                 .font(.caption2)
                                 .foregroundStyle(LidomTheme.muted)
                                 .lineLimit(1)
@@ -480,7 +480,7 @@ struct GameDetailView: View {
                             .font(.caption2.weight(.heavy))
                             .foregroundStyle(LidomTheme.live)
                     } else if let event = play.event {
-                        Text(event.uppercased())
+                        Text(PlayTranslation.event(event, language: preferences.language.rawValue).uppercased())
                             .font(.caption2.weight(.bold))
                             .foregroundStyle(LidomTheme.muted)
                     }
@@ -759,8 +759,8 @@ struct GameDetailView: View {
 
             if let previewGame {
                 infoCard(title: L10n.probablePitchers, rows: [
-                    (detail.away.shortName, previewGame.away.probablePitcher?.fullName ?? L10n.tbd),
-                    (detail.home.shortName, previewGame.home.probablePitcher?.fullName ?? L10n.tbd)
+                    (detail.away.shortName, L10n.pitcherName(previewGame.away.probablePitcher?.fullName)),
+                    (detail.home.shortName, L10n.pitcherName(previewGame.home.probablePitcher?.fullName))
                 ])
             }
 
@@ -769,7 +769,7 @@ struct GameDetailView: View {
                     Text(L10n.lastPlay)
                         .font(.headline)
                         .foregroundStyle(LidomTheme.text)
-                    Text(lastPlay)
+                    Text(DominicanPlayCopy.localizePlay(lastPlay, language: preferences.language.rawValue) ?? lastPlay)
                         .font(.subheadline)
                         .foregroundStyle(LidomTheme.muted)
                 }

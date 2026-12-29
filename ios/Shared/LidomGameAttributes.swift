@@ -2,6 +2,7 @@ import ActivityKit
 import Foundation
 
 struct LidomGameAttributes: ActivityAttributes {
+    static let previewGamePk = -999_001
     public struct ContentState: Codable, Hashable {
         var awayScore: Int
         var homeScore: Int
@@ -117,4 +118,6 @@ struct LidomGameAttributes: ActivityAttributes {
     var homeName: String
     var awayColorHex: String
     var homeColorHex: String
+    // Static attributes survive server updates, which currently always send Spanish.
+    var language: String? = nil
 }

@@ -116,8 +116,10 @@ struct NewsView: View {
                 Task { await model.load(preferences: preferences, reset: true) }
             }
             .sheet(item: $selectedArticle) { item in
-                NewsSafariSheetView(url: item.url)
-                    .ignoresSafeArea()
+                if NewsContent.isWebURL(item.url) {
+                    NewsSafariSheetView(url: item.url)
+                        .ignoresSafeArea()
+                }
             }
         }
     }
@@ -250,7 +252,7 @@ struct NewsView: View {
 
     private func articleCard(_ item: NewsItem) -> some View {
         Button {
-            if let urlStr = item.url, let url = URL(string: urlStr) {
+            if let url = NewsContent.articleURL(item.url) {
                 selectedArticle = SafariArticleURL(url: url)
             }
         } label: {
@@ -292,7 +294,7 @@ struct NewsView: View {
                         }
                     }
                     Spacer(minLength: 0)
-                    if let imgStr = item.imageUrl, let imgUrl = URL(string: imgStr) {
+                    if let imgUrl = NewsContent.articleURL(item.imageUrl) {
                         AsyncImage(url: imgUrl) { phase in
                             switch phase {
                             case .success(let image):

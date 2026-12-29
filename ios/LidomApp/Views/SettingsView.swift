@@ -32,11 +32,22 @@ struct SettingsView: View {
                     audioCard
                     favoriteCard
                     alertsCard
-                    liveActivitiesCard
-                    adsCard
                     #if DEBUG
+                    adsCard
                     developerCard
+                    #else
+                    // Google UMP requires a consent entry point in some regions.
+                    if ads.isPrivacyOptionsRequired {
+                        Button(L10n.privacyOptions) {
+                            ads.presentPrivacyOptions()
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                        .lidomCard()
+                    }
                     #endif
+                    liveActivitiesCard
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
@@ -181,7 +192,7 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(LidomTheme.faint)
                 } else if let res = usernameAvailability {
-                    Text(res.available ? "✓ @\(cleanedDraft) · \(L10n.usernameAvailable)" : "✕ \(res.reason ?? L10n.usernameTaken)")
+                    Text(res.available ? "✓ @\(cleanedDraft) · \(L10n.usernameAvailable)" : "✕ \(res.reason.map { LocalizedErrors.server($0) } ?? L10n.usernameTaken)")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(res.available ? Color(hex: "#34D399") : LidomTheme.warning)
                 } else {
@@ -334,9 +345,12 @@ struct SettingsView: View {
                 PillSegmentedControl(
                     options: AudioDetailLevel.allCases,
                     selection: $preferences.audioDetailLevel,
-                    title: { $0 == .keyPlays ? L10n.audioDetailKeyPlays : L10n.audioDetailEveryPitch }
+                    title: { [language = preferences.language] in
+                        L10n.audioDetailTitle($0, language: language)
+                    }
                 )
-                Text(L10n.audioDetailHint)
+                .id(preferences.language)
+                Text(preferences.audioDetailLevel == .everyPitch ? L10n.audioDetailEveryPitchHint : L10n.audioDetailHint)
                     .font(.caption2)
                     .foregroundStyle(LidomTheme.faint)
             }
@@ -430,6 +444,9 @@ struct SettingsView: View {
                     .font(.headline)
                     .foregroundStyle(LidomTheme.text)
                 Spacer()
+                Text("DEMO")
+                    .font(.caption2.weight(.heavy))
+                    .foregroundStyle(Color(hex: "#F5B700"))
                 if liveActivities.isPreviewActive {
                     Text(L10n.onLockScreen)
                         .font(.caption2.weight(.heavy))
@@ -505,6 +522,7 @@ struct SettingsView: View {
         .lidomCard()
     }
 
+    #if DEBUG
     private var adsCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L10n.ads)
@@ -542,6 +560,9 @@ struct SettingsView: View {
         .lidomCard()
     }
 
+    #endif
+
+    #if DEBUG
     private var developerCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L10n.developer)
@@ -561,6 +582,8 @@ struct SettingsView: View {
         .padding(16)
         .lidomCard()
     }
+
+    #endif
 
     private func toggleRow(_ title: String, isOn: Binding<Bool>) -> some View {
         Toggle(title, isOn: isOn)

@@ -42,7 +42,7 @@ final class StandingsViewModel: ObservableObject {
         do {
             standings = try await api.standings(season: "2026")
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = LocalizedErrors.message(for: error)
             standings = MockData.standings
         }
         autoSelectSegmentIfNeeded()

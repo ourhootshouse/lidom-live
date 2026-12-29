@@ -245,6 +245,7 @@ final class AdManager: NSObject, ObservableObject {
         lastError = message
     }
 
+    #if DEBUG
     /// Settings "preview" button: user initiated, so only the consent flow blocks it.
     func presentInterstitialNow() {
         guard canServeAds, !isConsentFlowActive else { return }
@@ -256,6 +257,7 @@ final class AdManager: NSObject, ObservableObject {
         pendingPreview = false
         presentLoadedInterstitial()
     }
+    #endif
 
     static func topViewController() -> UIViewController? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }

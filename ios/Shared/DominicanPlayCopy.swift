@@ -82,55 +82,7 @@ enum DominicanPlayCopy {
             return nil
         }
         guard isSpanish(language) else { return text }
-
-        let lower = text.lowercased()
-        // If already Dominican Spanish, return as-is.
-        if lower.contains("ponche") || lower.contains("jonrón") || lower.contains("doble matanza") ||
-            lower.contains("sencillo") || lower.contains("base por bolas") || lower.contains("impulsor") ||
-            lower.contains("terreno") || lower.contains("elevado") {
-            return text
-        }
-
-        if lower.contains("grounded into a double play") || lower.contains("double play") {
-            return "Doble matanza — \(text)"
-        }
-        if lower.contains("homers") || lower.contains("home run") {
-            return "Jonrón — \(text)"
-        }
-        if lower.contains("strikes out swinging") {
-            return "Ponche tirándole — \(text)"
-        }
-        if lower.contains("called out on strikes") || lower.contains("strikes out") {
-            return "Ponche — \(text)"
-        }
-        if lower.contains("walks") || lower.contains("base on balls") {
-            return "Base por bolas — \(text)"
-        }
-        if lower.contains("singles") {
-            return "Sencillo — \(text)"
-        }
-        if lower.contains("doubles") {
-            return "Doble — \(text)"
-        }
-        if lower.contains("triples") {
-            return "Triple — \(text)"
-        }
-        if lower.contains("sac fly") || lower.contains("sacrifice fly") {
-            return "Elevado de sacrificio — \(text)"
-        }
-        if lower.contains("hit by pitch") {
-            return "Pelotazo — \(text)"
-        }
-        if lower.contains("grounds out") {
-            return "Rola de out — \(text)"
-        }
-        if lower.contains("flies out") || lower.contains("pops out") {
-            return "Elevado de out — \(text)"
-        }
-        if lower.contains("lines out") {
-            return "Línea de out — \(text)"
-        }
-        return text
+        return PlayTranslation.spanish(text)
     }
 
     static func previewStates(language: String) -> [LidomGameAttributes.ContentState] {

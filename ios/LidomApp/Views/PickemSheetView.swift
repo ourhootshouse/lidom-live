@@ -100,13 +100,13 @@ struct PickemSheetView: View {
 
     private var statsHeader: some View {
         HStack(spacing: 12) {
-            statTile(title: "W-L", value: "\(pickem.stats.wins)-\(pickem.stats.losses)")
+            statTile(title: L10n.pick("G-P", "W-L"), value: "\(pickem.stats.wins)-\(pickem.stats.losses)")
             statTile(
                 title: L10n.streakLabel,
                 value: pickem.stats.streak > 0 ? "🔥 \(pickem.stats.streak)" : "0"
             )
             statTile(
-                title: "PCT",
+                title: L10n.pctAbbr,
                 value: String(format: ".%03d", Int((pickem.stats.winPct * 1000).rounded()))
             )
         }

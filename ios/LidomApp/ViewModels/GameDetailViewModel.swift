@@ -44,7 +44,7 @@ final class GameDetailViewModel: ObservableObject {
         do {
             detail = try await api.game(gamePk: gamePk)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = LocalizedErrors.message(for: error)
             if detail == nil { detail = MockData.gameDetail }
         }
         isLoading = false
@@ -77,7 +77,7 @@ final class GameDetailViewModel: ObservableObject {
             let res = try await api.comments(gamePk: gamePk, limit: 50)
             comments = res.comments
         } catch {
-            commentError = error.localizedDescription
+            commentError = LocalizedErrors.message(for: error)
         }
         isLoadingComments = false
     }
@@ -98,7 +98,7 @@ final class GameDetailViewModel: ObservableObject {
             isPostingComment = false
             return true
         } catch {
-            commentError = error.localizedDescription
+            commentError = LocalizedErrors.message(for: error)
             isPostingComment = false
             return false
         }
@@ -112,7 +112,7 @@ final class GameDetailViewModel: ObservableObject {
             comments.removeAll { $0.id == commentId }
             return true
         } catch {
-            commentError = error.localizedDescription
+            commentError = LocalizedErrors.message(for: error)
             return false
         }
     }
@@ -144,7 +144,7 @@ final class GameDetailViewModel: ObservableObject {
             if let currentIdx = comments.firstIndex(where: { $0.id == commentId }) {
                 comments[currentIdx] = previous
             }
-            commentError = error.localizedDescription
+            commentError = LocalizedErrors.message(for: error)
         }
     }
 }

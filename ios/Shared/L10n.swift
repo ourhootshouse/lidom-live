@@ -57,7 +57,7 @@ enum L10n {
     }
 
     // MARK: - Game Detail
-    static var boxScore: String { "Box Score" }
+    static var boxScore: String { pick("Estadísticas", "Box Score") }
     static var playByPlay: String { pick("Jugadas", "Plays") }
     static var info: String { pick("Resumen", "Info") }
     static var batting: String { pick("Bateo", "Batting") }
@@ -74,12 +74,12 @@ enum L10n {
     static var linescore: String { pick("Pizarra", "Linescore") }
     static var linescorePending: String { pick("Pizarra pendiente", "Linescore pending") }
     static var linescorePendingMessage: String {
-        pick("El box score se llena después del primer lanzamiento.", "The box score fills in after first pitch.")
+        pick("Las estadísticas del juego se llenan después del primer lanzamiento.", "The box score fills in after first pitch.")
     }
     static var playerStatsPending: String { pick("Estadísticas pendientes", "Player stats pending") }
     static var playerStatsPendingMessage: String {
         pick(
-            "Las tablas de bateo y pitcheo aparecen cuando se publica el box score.",
+            "Las tablas de bateo y pitcheo aparecen cuando se publican las estadísticas del juego.",
             "Batting and pitching tables appear once the box score is posted."
         )
     }
@@ -116,7 +116,7 @@ enum L10n {
     static var playoffCut: String { pick("Clasifican", "Playoff Cut") }
     static var winsAbbr: String { pick("G", "W") }
     static var lossesAbbr: String { pick("P", "L") }
-    static var pctAbbr: String { "PCT" }
+    static var pctAbbr: String { pick("%", "PCT") }
     static var gamesBackAbbr: String { pick("JD", "GB") }
     static var streakAbbr: String { pick("RACHA", "STRK") }
     static var diffAbbr: String { pick("DIF", "DIFF") }
@@ -145,19 +145,19 @@ enum L10n {
     }
 
     // MARK: - Teams & Rosters
-    static var roster: String { "Roster" }
+    static var roster: String { pick("Plantilla", "Roster") }
     static var schedule: String { pick("Calendario", "Schedule") }
     static var all: String { pick("Todos", "All") }
     static var pitchers: String { pick("Lanzadores", "Pitchers") }
     static var catchers: String { pick("Receptores", "Catchers") }
-    static var infield: String { "Infield" }
-    static var outfield: String { "Outfield" }
+    static var infield: String { pick("Cuadro", "Infield") }
+    static var outfield: String { pick("Jardines", "Outfield") }
     static var batsThrows: String { pick("Batea/Lanza", "B/T") }
-    static var teamsSubtitle: String { pick("Rosters, récords y calendarios de los equipos", "Rosters, records, and club schedules") }
+    static var teamsSubtitle: String { pick("Plantillas, récords y calendarios de los equipos", "Rosters, records, and club schedules") }
     static var searchPlayers: String { pick("Buscar jugadores", "Search players") }
     static var noPlayersInFilter: String { pick("No hay jugadores en este filtro", "No players in this filter") }
     static var noPlayersInFilterMessage: String {
-        pick("Prueba otro grupo de posiciones para ver el resto del roster.", "Try another position group to see the rest of the roster.")
+        pick("Prueba otro grupo de posiciones para ver el resto de la plantilla.", "Try another position group to see the rest of the roster.")
     }
     static var upcoming: String { pick("PRÓXIMOS", "UPCOMING") }
     static var recent: String { pick("RECIENTES", "RECENT") }
@@ -295,6 +295,20 @@ enum L10n {
         case "suspended":
             return pick("Suspendido", "Suspended")
         default:
+            let value = raw.lowercased()
+            if language == .spanish {
+                if value.hasPrefix("delayed") { return "Retrasado" }
+                if value.hasPrefix("postponed") { return "Pospuesto" }
+                if value.hasPrefix("suspended") { return "Suspendido" }
+                if value.hasPrefix("cancelled") || value.hasPrefix("canceled") { return "Cancelado" }
+                if value.hasPrefix("final") { return "Final" }
+                switch value {
+                case "manager challenge", "umpire review", "instant challenge": return "Revisión de jugada"
+                case "pre-game: warmup", "pregame": return "Antes del juego"
+                case "delayed start": return "Inicio retrasado"
+                default: return raw
+                }
+            }
             return raw
         }
     }
@@ -335,6 +349,9 @@ enum L10n {
         case "outfielder", "outfield": return pick("Jardinero", "Outfielder")
         case "infielder", "infield": return pick("Cuadro", "Infielder")
         case "designated hitter": return pick("Bateador designado", "Designated Hitter")
+        case "pinch hitter": return pick("Bateador emergente", "Pinch Hitter")
+        case "pinch runner": return pick("Corredor emergente", "Pinch Runner")
+        case "two-way player": return pick("Jugador de dos vías", "Two-Way Player")
         default: return raw
         }
     }
@@ -343,6 +360,9 @@ enum L10n {
         switch raw.lowercased() {
         case "active": return pick("Activo", "Active")
         case "inactive": return pick("Inactivo", "Inactive")
+        case "injured": return pick("Lesionado", "Injured")
+        case "released": return pick("Dejado en libertad", "Released")
+        case "reserved", "reserve": return pick("Reservado", "Reserved")
         default: return raw
         }
     }
@@ -369,11 +389,11 @@ enum L10n {
     // MARK: - Live Activity Follow & Preview
     static var followLive: String { pick("Seguir en vivo", "Follow Live") }
     static var onLockScreen: String { pick("En pantalla de bloqueo", "On Lock Screen") }
-    static var previewLiveActivityTitle: String { pick("Probar Live Activity", "Preview Live Activity") }
+    static var previewLiveActivityTitle: String { pick("Prueba una Live Activity", "Try a Live Activity") }
     static var previewLiveActivitySubtitle: String {
         pick(
-            "Prueba la pantalla de bloqueo y Dynamic Island ahora mismo con un Licey vs. Escogido en la baja de la 9ª.",
-            "Test the Lock Screen and Dynamic Island right now with a Licey vs. Escogido bottom-9th thriller."
+            "Mira cómo se ve el juego en vivo en tu pantalla de bloqueo y Dynamic Island.",
+            "See how a live game looks on your Lock Screen and Dynamic Island."
         )
     }
     static var startSampleGame: String { pick("Iniciar juego de prueba", "Start Sample Game") }
@@ -502,8 +522,20 @@ enum L10n {
     static var audioSpeedNormal: String { pick("Normal", "Normal") }
     static var audioSpeedFast: String { pick("Rápida", "Fast") }
     static var audioDetailLevelLabel: String { pick("Nivel de detalle", "Detail level") }
-    static var audioDetailKeyPlays: String { pick("Jugadas clave", "Key plays") }
-    static var audioDetailEveryPitch: String { pick("Cada lanzamiento", "Every pitch") }
+    static func audioDetailTitle(_ level: AudioDetailLevel, language: AppLanguage) -> String {
+        switch level {
+        case .keyPlays:
+            return language == .english ? "Key plays" : "Jugadas clave"
+        case .everyPitch:
+            return language == .english ? "Every pitch" : "Cada lanzamiento"
+        }
+    }
+    static var audioDetailEveryPitchHint: String {
+        pick(
+            "Cada lanzamiento anuncia todas las jugadas, la cuenta de bolas y strikes, y el inicio de cada media entrada.",
+            "Every pitch announces all plays, the ball and strike count, and the start of each half-inning."
+        )
+    }
     static var audioDetailHint: String {
         pick(
             "Jugadas clave anuncia hits, carreras, outs, boletos y fin de entrada.",
@@ -561,16 +593,77 @@ enum L10n {
             ("selected the contract of", "seleccionó el contrato de"),
             ("designated for assignment", "designado para asignación"),
             ("traded", "cambió a"),
+            ("signed as a free agent", "firmó como agente libre"),
+            ("signed free agent", "firmó como agente libre a"),
             ("signed", "firmó a"),
             ("released", "dejado en libertad"),
+            ("sent outright to", "enviado directamente a"),
+            ("transferred to", "transferido a"),
+            ("from the", "de"),
+            ("10-day injured list", "lista de lesionados por 10 días"),
+            ("7-day injured list", "lista de lesionados por 7 días"),
+            ("15-day injured list", "lista de lesionados por 15 días"),
+            ("60-day injured list", "lista de lesionados por 60 días"),
+            ("injured list", "lista de lesionados"),
+            ("disabled list", "lista de lesionados"),
+            ("reserve list", "lista de reservas"),
+            ("restricted list", "lista de restringidos"),
+            ("suspended list", "lista de suspendidos"),
+            ("elected free agency", "eligió la agencia libre"),
+            ("claimed off waivers by", "reclamado por"),
+            ("acquired", "adquirió a"),
+            ("activated", "activó a"),
+            ("reinstated", "reincorporó a"),
+            ("suspended", "suspendido"),
+            ("retired", "se retiró"),
+            ("returned to", "regresó a"),
+            ("recalled", "llamó a"),
+            ("optioned", "envió a ligas menores a"),
+            ("from", "de"),
+            ("to", "a")
         ]
+        guard let regex = try? NSRegularExpression(
+            pattern: "(?<![\\p{L}\\p{N}])(?:" + replacements
+                .map { $0.0 }
+                .sorted { $0.count == $1.count ? $0 < $1 : $0.count > $1.count }
+                .map { NSRegularExpression.escapedPattern(for: $0) }
+                .joined(separator: "|") + ")(?![\\p{L}\\p{N}])",
+            options: [.caseInsensitive]
+        ) else { return text }
+
         var out = text
-        for (pattern, replacement) in replacements {
-            if let range = out.range(of: pattern, options: [.caseInsensitive]) {
-                out.replaceSubrange(range, with: replacement)
-            }
+        var position = ""
+        let prefixes: [(String, String)] = [
+            ("RHP ", "Lanzador derecho "), ("LHP ", "Lanzador zurdo "),
+            ("SS ", "Campocorto "), ("C ", "Receptor "),
+            ("1B ", "Primera base "), ("2B ", "Segunda base "), ("3B ", "Tercera base "),
+            ("LF ", "Jardinero izquierdo "), ("CF ", "Jardinero central "),
+            ("RF ", "Jardinero derecho "), ("OF ", "Jardinero "),
+            ("IF ", "Cuadro "), ("DH ", "Bateador designado "), ("P ", "Lanzador ")
+        ]
+        for (prefix, translated) in prefixes where out.hasPrefix(prefix) {
+            position = translated
+            out = String(out.dropFirst(prefix.count))
+            break
         }
-        return out
+
+        let source = out as NSString
+        let matches = regex.matches(in: out, range: NSRange(location: 0, length: source.length))
+        // Leave unrelated headline text alone unless it contains a transaction.
+        let actions = Set(replacements.map { $0.0 }).subtracting(["from", "to", "from the"])
+        guard matches.contains(where: { actions.contains(source.substring(with: $0.range).lowercased()) }) else {
+            return text
+        }
+        var result = ""
+        var offset = 0
+        for match in matches {
+            result += source.substring(with: NSRange(location: offset, length: match.range.location - offset))
+            let key = source.substring(with: match.range).lowercased()
+            result += replacements.first(where: { $0.0 == key })?.1 ?? key
+            offset = NSMaxRange(match.range)
+        }
+        result += source.substring(from: offset)
+        return position + result
     }
 
     // MARK: - Comment Moderation (Guideline 1.2)

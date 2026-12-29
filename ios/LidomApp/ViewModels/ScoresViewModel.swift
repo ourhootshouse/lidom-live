@@ -54,7 +54,7 @@ final class ScoresViewModel: ObservableObject {
                 records = Dictionary(rows.map { ($0.teamId, $0) }, uniquingKeysWith: { _, last in last })
             }
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = LocalizedErrors.message(for: error)
             if games.isEmpty { games = MockData.games }
         }
         isLoading = false

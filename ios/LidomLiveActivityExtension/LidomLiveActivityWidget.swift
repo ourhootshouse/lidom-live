@@ -32,6 +32,11 @@ struct LidomLiveActivityWidget: Widget {
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(spacing: 5) {
+                        if context.attributes.gamePk == LidomGameAttributes.previewGamePk {
+                            Text("DEMO")
+                                .font(.caption2.weight(.heavy))
+                                .foregroundStyle(Color(hex: "#F5B700"))
+                        }
                         HStack(spacing: 4) {
                             if DominicanPlayCopy.isLiveStatus(context.state.status) {
                                 Circle()
@@ -44,7 +49,7 @@ struct LidomLiveActivityWidget: Widget {
                                     : DominicanPlayCopy.inningPill(
                                         inning: context.state.inning,
                                         isTop: context.state.isTopInning,
-                                        language: context.state.language
+                                        language: (context.attributes.language ?? context.state.language)
                                     )
                             )
                             .font(.caption.weight(.heavy).monospacedDigit())
@@ -69,14 +74,14 @@ struct LidomLiveActivityWidget: Widget {
                         if let matchup = DominicanPlayCopy.matchupLine(
                             pitcher: context.state.pitcherName,
                             batter: context.state.batterName,
-                            language: context.state.language
+                            language: (context.attributes.language ?? context.state.language)
                         ) {
                             Text(matchup)
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(Color.white.opacity(0.68))
                                 .lineLimit(1)
                         }
-                        if let play = DominicanPlayCopy.localizePlay(context.state.lastPlay, language: context.state.language) {
+                        if let play = DominicanPlayCopy.localizePlay(context.state.lastPlay, language: (context.attributes.language ?? context.state.language)) {
                             Text(play)
                                 .font(.caption2.weight(.medium))
                                 .foregroundStyle(.white.opacity(0.94))
@@ -100,6 +105,11 @@ struct LidomLiveActivityWidget: Widget {
                 }
             } compactTrailing: {
                 HStack(spacing: 5) {
+                    if context.attributes.gamePk == LidomGameAttributes.previewGamePk {
+                        Text("DEMO")
+                            .font(.system(size: 9, weight: .heavy))
+                            .foregroundStyle(Color(hex: "#F5B700"))
+                    }
                     Text("\(context.state.homeScore)")
                         .font(.system(size: 14, weight: .heavy, design: .rounded).monospacedDigit())
                         .foregroundStyle(.white)
@@ -127,6 +137,16 @@ struct LidomLiveActivityWidget: Widget {
                             .offset(x: 2, y: -2)
                     }
                 }
+                .overlay(alignment: .bottom) {
+                    if context.attributes.gamePk == LidomGameAttributes.previewGamePk {
+                        Text("DEMO")
+                            .font(.system(size: 7, weight: .black))
+                            .foregroundStyle(.black)
+                            .padding(.horizontal, 1)
+                            .background(Color(hex: "#F5B700"), in: RoundedRectangle(cornerRadius: 2))
+                            .fixedSize()
+                    }
+                }
             }
             .keylineTint(Color(hex: "#F5B700"))
         }
@@ -140,6 +160,7 @@ struct LockScreenLiveActivityView: View {
 
     private var state: LidomGameAttributes.ContentState { context.state }
     private var attrs: LidomGameAttributes { context.attributes }
+    private var displayLanguage: String { attrs.language ?? context.state.language }
     private var isLive: Bool { DominicanPlayCopy.isLiveStatus(state.status) }
     private var isFinal: Bool { DominicanPlayCopy.isFinalStatus(state.status) }
     private var showStale: Bool { context.isStale && !isFinal }
@@ -168,8 +189,8 @@ struct LockScreenLiveActivityView: View {
                         }
                         Text(
                             showStale
-                                ? (DominicanPlayCopy.isSpanish(state.language) ? "SIN ACTUALIZAR" : "STALE")
-                                : DominicanPlayCopy.statusBadge(state.status, language: state.language)
+                                ? (DominicanPlayCopy.isSpanish(displayLanguage) ? "SIN ACTUALIZAR" : "STALE")
+                                : DominicanPlayCopy.statusBadge(state.status, language: displayLanguage)
                         )
                         .font(.system(size: 10, weight: .heavy))
                         .tracking(0.8)
@@ -193,7 +214,7 @@ struct LockScreenLiveActivityView: View {
                             DominicanPlayCopy.inningPill(
                                 inning: state.inning,
                                 isTop: state.isTopInning,
-                                language: state.language
+                                language: displayLanguage
                             )
                         )
                         .font(.system(size: 11, weight: .heavy, design: .rounded).monospacedDigit())
@@ -205,10 +226,12 @@ struct LockScreenLiveActivityView: View {
 
                     Spacer()
 
-                    Text("LIDOM")
+                    Text(attrs.gamePk == LidomGameAttributes.previewGamePk
+                         ? (DominicanPlayCopy.isSpanish(displayLanguage) ? "DEMO · NO ES EN VIVO" : "DEMO · NOT LIVE")
+                         : "LIDOM")
                         .font(.system(size: 10, weight: .black))
                         .tracking(1.1)
-                        .foregroundStyle(Color.white.opacity(0.45))
+                        .foregroundStyle(attrs.gamePk == LidomGameAttributes.previewGamePk ? Color(hex: "#F5B700") : Color.white.opacity(0.45))
                 }
 
                 // Center Scoreboard: Away | Diamond + Outs + Count | Home
@@ -246,7 +269,7 @@ struct LockScreenLiveActivityView: View {
                                 .tracking(0.9)
                                 .foregroundStyle(Color(hex: "#F5B700"))
                             if state.inning > 9 {
-                                Text("\(state.inning) INN")
+                                Text(DominicanPlayCopy.isSpanish(displayLanguage) ? "\(state.inning)ª ENT." : "\(state.inning) INN")
                                     .font(.system(size: 10, weight: .bold).monospacedDigit())
                                     .foregroundStyle(Color.white.opacity(0.6))
                             }
@@ -295,9 +318,9 @@ struct LockScreenLiveActivityView: View {
                 let matchup = DominicanPlayCopy.matchupLine(
                     pitcher: state.pitcherName,
                     batter: state.batterName,
-                    language: state.language
+                    language: displayLanguage
                 )
-                let playText = DominicanPlayCopy.localizePlay(state.lastPlay, language: state.language)
+                let playText = DominicanPlayCopy.localizePlay(state.lastPlay, language: displayLanguage)
 
                 if matchup != nil || playText != nil {
                     VStack(alignment: .leading, spacing: 3) {

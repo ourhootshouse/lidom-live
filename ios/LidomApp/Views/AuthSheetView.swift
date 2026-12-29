@@ -113,7 +113,7 @@ struct AuthSheetView: View {
                 Text(L10n.emailLabel)
                     .font(.caption.weight(.bold))
                     .foregroundStyle(LidomTheme.muted)
-                TextField("nombre@ejemplo.com", text: $email)
+                TextField(L10n.pick("nombre@ejemplo.com", "name@example.com"), text: $email)
                     .textContentType(.emailAddress)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
@@ -293,7 +293,7 @@ struct AuthSheetView: View {
                     .font(.caption.weight(.bold))
                     .foregroundStyle(Color(hex: "#34D399"))
             } else {
-                Text("✕ \(res.reason ?? L10n.usernameTaken)")
+                Text("✕ \(res.reason.map { LocalizedErrors.server($0) } ?? L10n.usernameTaken)")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(LidomTheme.warning)
             }

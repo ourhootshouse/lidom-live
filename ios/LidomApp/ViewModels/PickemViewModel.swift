@@ -25,7 +25,7 @@ final class PickemViewModel: ObservableObject {
             stats = res.stats
             leaderboard = res.leaderboard
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = LocalizedErrors.message(for: error)
         }
         isLoading = false
     }
@@ -44,7 +44,7 @@ final class PickemViewModel: ObservableObject {
             picksByGame[game.gamePk] = res.pick
             stats = res.stats
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = LocalizedErrors.message(for: error)
         }
         submittingGamePk = nil
     }

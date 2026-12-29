@@ -52,11 +52,12 @@ struct StandingsView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
+            .lidomRefresh {
+                await model.load(preferences: preferences)
+            }
             .lidomScreenBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
-            .task { await model.load(preferences: preferences) }
-            .refreshable { await model.load(preferences: preferences) }
         }
     }
 

@@ -3,6 +3,10 @@ import SwiftUI
 struct TeamDetailView: View {
     @EnvironmentObject private var preferences: PreferencesStore
     @EnvironmentObject private var push: PushNotificationManager
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.lidomTabActive) private var isTabActive
+    @State private var visible = false
+    @State private var refreshedRecord: String?
     @StateObject private var model: TeamDetailViewModel
     @StateObject private var rosterModel: RostersViewModel
     let record: String
@@ -45,14 +49,48 @@ struct TeamDetailView: View {
         .navigationDestination(for: GameRoute.self) { route in
             GameDetailView(gamePk: route.gamePk, api: api, previewGame: model.games.first { $0.gamePk == route.gamePk })
         }
+        .scrollBounceBehavior(.always, axes: .vertical)
+        .refreshable {
+            await refresh()
+        }
+        .onAppear { visible = true }
+        .onDisappear { visible = false }
         .task {
             AdManager.shared.maybePresentInterstitial(from: "team_detail")
-            await rosterModel.load(teamId: model.team.id, preferences: preferences)
-            await model.load(preferences: preferences)
+            await refresh()
         }
-        .refreshable {
-            await rosterModel.load(teamId: model.team.id, preferences: preferences)
-            await model.load(preferences: preferences)
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, visible, isTabActive else { return }
+            Task { @MainActor in
+                await refresh()
+            }
+        }
+        .onChange(of: isTabActive) { _, active in
+            guard active, visible else { return }
+            Task { @MainActor in
+                await refresh()
+            }
+        }
+    }
+
+    private func refresh() async {
+        await rosterModel.load(teamId: model.team.id, preferences: preferences)
+        guard !Task.isCancelled else { return }
+        await model.load(preferences: preferences)
+        api.configure(baseURLString: preferences.backendURL, useMockData: preferences.useMockData)
+        do {
+            let standings = try await api.standings(season: "2026")
+            guard !Task.isCancelled else { return }
+            let rows = standings.roundRobin.contains(where: { $0.gamesPlayed > 0 })
+                ? standings.roundRobin
+                : standings.regularSeason
+            if let row = rows.last(where: { $0.teamId == model.team.id }) {
+                refreshedRecord = "\(row.wins)-\(row.losses)"
+            } else {
+                refreshedRecord = "—"
+            }
+        } catch {
+            // Keep the last displayed record if the request fails.
         }
     }
 
@@ -70,7 +108,7 @@ struct TeamDetailView: View {
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.78))
                     HStack(spacing: 10) {
-                        Text(record)
+                        Text(refreshedRecord ?? record)
                             .font(.title3.monospacedDigit().weight(.heavy))
                             .foregroundStyle(.white)
                         Button {

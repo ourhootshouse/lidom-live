@@ -44,11 +44,16 @@ final class APIClient {
     func teams(season: String = "2026") async throws -> [Team] {
         if useMockData { return MockData.teams }
         do {
-            let response: TeamsResponse = try await get("/api/teams", query: ["season": season])
-            return response.teams
+            return try await fetchTeams(season: season)
         } catch {
             return MockData.teams
         }
+    }
+
+    func fetchTeams(season: String = "2026") async throws -> [Team] {
+        if useMockData { return MockData.teams }
+        let response: TeamsResponse = try await get("/api/teams", query: ["season": season])
+        return response.teams
     }
 
     func scores(date: String) async throws -> ScoresResponse {
@@ -346,9 +351,13 @@ final class APIClient {
             rebuilt.queryItems = query.map { URLQueryItem(name: $0.key, value: $0.value) }
         }
         guard let url = rebuilt.url else { throw APIError.invalidURL }
-        var request = URLRequest(url: url)
+        // The server maintains its own short-lived cache. Never reuse a local
+        // cached response, including responses stored by earlier app versions.
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.httpMethod = method
-        request.timeoutInterval = 20
+        if method == "GET" {
+            URLCache.shared.removeCachedResponse(for: request)
+        }
         if includeAuth, let token = KeychainStore.readSessionToken(), !token.isEmpty {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }

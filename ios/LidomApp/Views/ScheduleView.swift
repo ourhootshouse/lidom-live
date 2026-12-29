@@ -63,17 +63,21 @@ struct ScheduleView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
+            .lidomRefresh {
+                await model.load(preferences: preferences)
+            }
             .lidomScreenBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: GameRoute.self) { route in
                 GameDetailView(gamePk: route.gamePk, api: api, previewGame: model.games.first { $0.gamePk == route.gamePk })
             }
-            .task { await model.load(preferences: preferences) }
             .onChange(of: model.filter) { _, _ in
                 Task { await model.load(preferences: preferences) }
             }
-            .refreshable { await model.load(preferences: preferences) }
+            .onChange(of: preferences.favoriteTeamId) { _, _ in
+                Task { await model.load(preferences: preferences) }
+            }
         }
     }
 

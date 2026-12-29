@@ -29,6 +29,8 @@ final class RostersViewModel: ObservableObject {
     @Published var errorMessage: String?
 
     private let api: APIClient
+    private var generation = 0
+    private var loadedRosterTeamId: Int?
 
     init(api: APIClient) {
         self.api = api
@@ -72,15 +74,25 @@ final class RostersViewModel: ObservableObject {
     func load(teamId: Int, preferences: PreferencesStore) async {
         selectedTeamId = teamId
         api.configure(baseURLString: preferences.backendURL, useMockData: preferences.useMockData)
+        generation += 1
+        let current = generation
         isLoading = true
-        errorMessage = nil
-        do {
-            roster = try await api.roster(teamId: teamId, season: "2026")
-        } catch {
-            errorMessage = LocalizedErrors.message(for: error)
-            roster = MockData.roster
+        defer {
+            if current == generation { isLoading = false }
         }
-        isLoading = false
+        do {
+            let response = try await api.roster(teamId: teamId, season: "2026")
+            guard current == generation, !Task.isCancelled else { return }
+            roster = response
+            loadedRosterTeamId = teamId
+            errorMessage = nil
+        } catch {
+            guard current == generation, !Task.isCancelled, !isLidomRefreshCancellation(error) else { return }
+            errorMessage = LocalizedErrors.message(for: error)
+            if loadedRosterTeamId != teamId {
+                roster = MockData.roster
+            }
+        }
     }
 
     private func matchesPosition(_ player: RosterPlayer) -> Bool {

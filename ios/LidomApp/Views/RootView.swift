@@ -26,18 +26,22 @@ struct RootView: View {
                 .tag(AppTab.scores)
                 .adBannerAboveTabBar()
             NewsView(api: api)
+                .environment(\.lidomTabActive, selectedTab == .news)
                 .tabItem { Label(L10n.tabNews, systemImage: "newspaper.fill") }
                 .tag(AppTab.news)
                 .adBannerAboveTabBar()
             ScheduleView(api: api)
+                .environment(\.lidomTabActive, selectedTab == .schedule)
                 .tabItem { Label(L10n.tabSchedule, systemImage: "calendar") }
                 .tag(AppTab.schedule)
                 .adBannerAboveTabBar()
             StandingsView(api: api)
+                .environment(\.lidomTabActive, selectedTab == .standings)
                 .tabItem { Label(L10n.tabStandings, systemImage: "chart.bar.fill") }
                 .tag(AppTab.standings)
                 .adBannerAboveTabBar()
             TeamsView(api: api)
+                .environment(\.lidomTabActive, selectedTab == .teams)
                 .tabItem { Label(L10n.tabTeams, systemImage: "shield.fill") }
                 .tag(AppTab.teams)
                 .adBannerAboveTabBar()

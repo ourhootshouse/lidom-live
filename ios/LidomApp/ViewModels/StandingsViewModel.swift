@@ -21,6 +21,8 @@ final class StandingsViewModel: ObservableObject {
 
     private let api: APIClient
     private var didAutoSelect = false
+    private var generation = 0
+    private var hasFreshData = false
 
     init(api: APIClient) {
         self.api = api
@@ -37,16 +39,26 @@ final class StandingsViewModel: ObservableObject {
 
     func load(preferences: PreferencesStore) async {
         api.configure(baseURLString: preferences.backendURL, useMockData: preferences.useMockData)
+        generation += 1
+        let current = generation
         isLoading = true
-        errorMessage = nil
+        defer {
+            if current == generation { isLoading = false }
+        }
         do {
-            standings = try await api.standings(season: "2026")
+            let response = try await api.standings(season: "2026")
+            guard current == generation, !Task.isCancelled else { return }
+            standings = response
+            hasFreshData = true
+            errorMessage = nil
         } catch {
+            guard current == generation, !Task.isCancelled, !isLidomRefreshCancellation(error) else { return }
             errorMessage = LocalizedErrors.message(for: error)
-            standings = MockData.standings
+            if !hasFreshData {
+                standings = MockData.standings
+            }
         }
         autoSelectSegmentIfNeeded()
-        isLoading = false
     }
 
     private func autoSelectSegmentIfNeeded() {

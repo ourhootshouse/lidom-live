@@ -87,20 +87,27 @@ struct NewsView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 24)
             }
-            .lidomScreenBackground()
-            .toolbar(.hidden, for: .navigationBar)
-            .refreshable {
-                await model.load(preferences: preferences, reset: true)
-            }
-            .task {
-                if let pending = preferences.pendingNewsTeamId {
-                    model.teamFilter = .team(pending)
-                    preferences.pendingNewsTeamId = nil
-                }
-                if model.items.isEmpty {
+            .lidomRefresh(
+                prepare: {
+                    if let pending = preferences.pendingNewsTeamId {
+                        preferences.pendingNewsTeamId = nil
+                        if model.teamFilter != .team(pending) {
+                            model.teamFilter = .team(pending)
+                            // The filter change handler performs the fetch.
+                            return true
+                        }
+                    }
+                    return false
+                },
+                periodic: {
+                    await model.refreshPeriodically(preferences: preferences)
+                },
+                load: {
                     await model.load(preferences: preferences, reset: true)
                 }
-            }
+            )
+            .lidomScreenBackground()
+            .toolbar(.hidden, for: .navigationBar)
             .onChange(of: preferences.pendingNewsTeamId) { _, teamId in
                 guard let teamId else { return }
                 model.teamFilter = .team(teamId)

@@ -1,3 +1,4 @@
+import { seasonDateRange } from "../src/mlb";
 import { describe, expect, it } from "vitest";
 import { flattenSchedule } from "../src/normalize";
 import { buildStandings, deriveRoundRobinStandings, gamesBack, normalizeMlbStandingsRecords } from "../src/standings";
@@ -149,5 +150,83 @@ describe("Round Robin standings derivation", () => {
     expect(result.roundRobinSource).toBe("derived-from-schedule");
     expect(result.roundRobin).toHaveLength(2);
     expect(normalizeMlbStandingsRecords(mlb, "postseason")).toEqual([]);
+  });
+});
+
+describe("Round Robin standings source selection", () => {
+  const schedule = {
+    dates: [
+      {
+        games: [
+          rrGame(1, "2026-12-27", 667, 1, 669, 5),
+          rrGame(2, "2026-12-27", 671, 7, 672, 4),
+        ],
+      },
+      {
+        games: [
+          rrGame(3, "2026-12-28", 669, 3, 671, 4),
+          rrGame(4, "2026-12-28", 672, 6, 667, 10),
+        ],
+      },
+      {
+        games: [rrGame(5, "2027-01-02", 671, 0, 669, 0, "Preview")],
+      },
+    ],
+  };
+
+  function mlb(post: Array<[number, number, number]>) {
+    return {
+      records: [
+        {
+          standingsType: "regularSeason",
+          teamRecords: [{ team: { id: 669 }, wins: 30, losses: 20 }],
+        },
+        {
+          standingsType: "postseason",
+          teamRecords: post.map(([id, wins, losses]) => ({
+            team: { id },
+            wins,
+            losses,
+            gamesPlayed: wins + losses,
+          })),
+        },
+      ],
+    };
+  }
+
+  const zero = mlb([[667, 0, 0], [671, 0, 0], [669, 0, 0], [672, 0, 0]]);
+
+  it("uses completed schedule results when MLB postseason records are stale zeros", () => {
+    const result = buildStandings("2026", zero, schedule);
+    expect(result.roundRobinSource).toBe("derived-from-schedule");
+    expect(result.roundRobin.map((row) => [row.abbreviation, row.wins, row.losses, row.runDifferential])).toEqual([
+      ["ESC", 2, 0, 4],
+      ["EST", 1, 1, 3],
+      ["AGU", 1, 1, 0],
+      ["LIC", 0, 2, -7],
+    ]);
+    expect(result.regularSeason).toEqual(normalizeMlbStandingsRecords(zero, "regularSeason"));
+  });
+
+  it("prefers schedule results when both sources have the same games played", () => {
+    const result = buildStandings("2026", mlb([[667, 1, 1], [671, 2, 0], [669, 1, 1], [672, 0, 2]]), schedule);
+    expect(result.roundRobinSource).toBe("derived-from-schedule");
+  });
+
+  it("uses MLB postseason records when they are ahead of the schedule", () => {
+    const result = buildStandings("2026", mlb([[667, 2, 1], [671, 2, 1], [669, 1, 1], [672, 0, 2]]), schedule);
+    expect(result.roundRobinSource).toBe("mlb-postseason");
+    expect(result.roundRobin[0]).toMatchObject({ abbreviation: "AGU", wins: 2, losses: 1 });
+  });
+
+  it("keeps MLB records before any Round Robin game is final", () => {
+    const before = { dates: [{ games: [rrGame(5, "2027-01-02", 671, 0, 669, 0, "Preview")] }] };
+    expect(buildStandings("2026", zero, before).roundRobinSource).toBe("mlb-postseason");
+  });
+
+  it("queries Round Robin games across December and January", () => {
+    const range = seasonDateRange("2026");
+    expect(range.startDate <= "2026-12-01").toBe(true);
+    expect(range.endDate >= "2027-01-31").toBe(true);
   });
 });

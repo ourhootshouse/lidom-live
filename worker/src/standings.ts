@@ -180,10 +180,18 @@ export function deriveRoundRobinStandings(games: ScoreGame[]): StandingRow[] {
   return withRanksAndGb(rows);
 }
 
+function playedGames(rows: StandingRow[]): number {
+  return rows.reduce((sum, row) => sum + Math.max(Number(row.gamesPlayed) || 0, (Number(row.wins) || 0) + (Number(row.losses) || 0)), 0);
+}
+
 export function buildStandings(season: string, mlbStandings: unknown, roundRobinSchedule: unknown): StandingsResponse {
   const regularSeason = normalizeMlbStandingsRecords(mlbStandings, "regularSeason");
   const postseason = normalizeMlbStandingsRecords(mlbStandings, "postseason");
-  if (postseason.length > 0) {
+  const derived = deriveRoundRobinStandings(flattenSchedule(roundRobinSchedule));
+  const derivedPlayed = playedGames(derived);
+
+  // MLB's postseason table can lag behind completed Round Robin games.
+  if (postseason.length > 0 && (derivedPlayed === 0 || playedGames(postseason) > derivedPlayed)) {
     return {
       season,
       regularSeason,
@@ -191,7 +199,6 @@ export function buildStandings(season: string, mlbStandings: unknown, roundRobin
       roundRobinSource: "mlb-postseason",
     };
   }
-  const derived = deriveRoundRobinStandings(flattenSchedule(roundRobinSchedule));
   return {
     season,
     regularSeason,

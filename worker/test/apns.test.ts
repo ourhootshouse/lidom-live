@@ -62,11 +62,42 @@ describe("APNs JWT signing and payload formatting", () => {
       previous: null,
       current: snapshot,
     };
-    expect(formatAlertPayload(base).aps.alert.title).toBe("Game started");
+    // Default language is Spanish.
+    expect(formatAlertPayload(base).aps.alert.title).toBe("Comenzó el juego");
     expect(formatAlertPayload({ ...base, type: "scoreChange", awayScore: 3, homeScore: 2 }).aps.alert.body).toBe(
       "ESC 3, LIC 2",
     );
     expect(formatAlertPayload({ ...base, type: "finalScore", awayScore: 3, homeScore: 2 }).aps.alert.title).toBe("Final");
+  });
+
+  it("localizes alert payloads for Spanish and English phones", () => {
+    const base: GameEvent = {
+      type: "gameStart",
+      gamePk: 876312,
+      awayTeamId: 671,
+      homeTeamId: 672,
+      awayAbbr: "ESC",
+      homeAbbr: "LIC",
+      awayScore: 0,
+      homeScore: 0,
+      previous: null,
+      current: snapshot,
+    };
+    expect(formatAlertPayload(base, "es").aps.alert).toEqual({
+      title: "Comenzó el juego",
+      body: "Comenzó el juego Escogido contra Licey.",
+    });
+    expect(formatAlertPayload(base, "en").aps.alert).toEqual({
+      title: "Game started",
+      body: "ESC @ LIC is underway.",
+    });
+    const score = { ...base, type: "scoreChange" as const, awayScore: 3, homeScore: 2 };
+    expect(formatAlertPayload(score, "es").aps.alert).toEqual({ title: "Cambio en el marcador", body: "ESC 3, LIC 2" });
+    expect(formatAlertPayload(score, "en").aps.alert).toEqual({ title: "Score update", body: "ESC 3, LIC 2" });
+    const final = { ...base, type: "finalScore" as const, awayScore: 3, homeScore: 2 };
+    expect(formatAlertPayload(final, "es").aps.alert).toEqual({ title: "Final", body: "ESC 3, LIC 2" });
+    expect(formatAlertPayload(final, "en").aps.alert).toEqual({ title: "Final", body: "ESC 3, LIC 2" });
+    expect(formatAlertPayload(base, "es").eventType).toBe("gameStart");
   });
 
   it("formats Live Activity update and end payloads with content-state", () => {
@@ -90,6 +121,9 @@ describe("APNs JWT signing and payload formatting", () => {
     expect(end.aps.event).toBe("end");
     expect(end.aps["dismissal-date"]).toBe(1_800_000_200 + 1800);
     expect(end.aps["content-state"].status).toBe("Final");
+    expect(update.aps["content-state"].language).toBe("es");
+    expect(formatLiveActivityPayload(snapshot, "update", 1, "en").aps["content-state"].language).toBe("en");
+    expect(formatLiveActivityPayload(snapshot, "end", 1, "es").aps["content-state"].language).toBe("es");
     expect(end.aps["stale-date"]).toBeUndefined();
   });
 

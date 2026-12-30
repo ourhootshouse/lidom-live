@@ -157,6 +157,24 @@ export function isValidSeason(value: string | null): value is string {
   return year >= MIN_SEASON && year <= MAX_SEASON;
 }
 
+export type PushLanguage = "es" | "en";
+
+/**
+ * Validates the optional `language` field on device / Live Activity registration.
+ * Missing or null means the client did not send one, which defaults to Spanish.
+ * Anything other than exactly "es" or "en" is rejected (returns undefined).
+ */
+export function parseLanguage(value: unknown): PushLanguage | undefined {
+  if (value === undefined || value === null) return "es";
+  if (value === "es" || value === "en") return value;
+  return undefined;
+}
+
+/** Normalizes a stored language value; unknown or NULL values fall back to Spanish. */
+export function storedLanguage(value: unknown): PushLanguage {
+  return value === "en" ? "en" : "es";
+}
+
 export function isPushToken(value: unknown): value is string {
   return typeof value === "string" && PUSH_TOKEN_PATTERN.test(value);
 }

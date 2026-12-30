@@ -24,6 +24,7 @@ import {
   commentExistsOnGame,
   deleteDevice,
   deleteLiveActivity,
+  deviceLanguage,
   getLatestCommentTimeForUser,
   insertGameComment,
   listGameComments,
@@ -57,6 +58,7 @@ import {
   json,
   MAX_SCHEDULE_SPAN_DAYS,
   parseBoolean,
+  parseLanguage,
   parseGamePk,
   readJson,
   readOptionalJson,
@@ -837,6 +839,7 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
       favoriteTeamId?: number | null;
       preferences?: { gameStart?: boolean; scoreChanges?: boolean; finalScore?: boolean };
       sandbox?: boolean;
+      language?: unknown;
     }>(request);
     if (!body.deviceToken) return errorResponse(400, "deviceToken is required");
     if (!isPushToken(body.deviceToken)) {
@@ -846,6 +849,10 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
     if (favoriteTeamId != null && !isLidomTeamId(favoriteTeamId)) {
       return errorResponse(400, "Unknown favoriteTeamId");
     }
+    const language = parseLanguage(body.language);
+    if (language === undefined) {
+      return errorResponse(400, 'language must be "es" or "en"');
+    }
     await upsertDevice(env.DB, {
       deviceToken: body.deviceToken,
       favoriteTeamId,
@@ -853,8 +860,9 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
       scoreChanges: parseBoolean(body.preferences?.scoreChanges, true),
       finalScore: parseBoolean(body.preferences?.finalScore, true),
       sandbox: parseBoolean(body.sandbox, false),
+      language,
     });
-    return json({ ok: true });
+    return json({ ok: true, language });
   }
 
   if (url.pathname === "/api/devices" && request.method === "DELETE") {
@@ -873,6 +881,7 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
       gamePk?: number;
       deviceToken?: string;
       sandbox?: boolean;
+      language?: unknown;
     }>(request);
     if (!body.activityPushToken) return errorResponse(400, "activityPushToken is required");
     if (!isPushToken(body.activityPushToken)) {
@@ -883,13 +892,22 @@ async function dispatchApi(request: Request, env: AppEnv, deps: RouteDeps): Prom
     if (body.deviceToken && !isPushToken(body.deviceToken)) {
       return errorResponse(400, "deviceToken must be a hex string of 64 to 200 characters");
     }
+    let language = parseLanguage(body.language);
+    if (language === undefined) {
+      return errorResponse(400, 'language must be "es" or "en"');
+    }
+    // Older app builds do not send a language for Live Activities; follow the phone's saved setting.
+    if ((body.language === undefined || body.language === null) && body.deviceToken) {
+      language = (await deviceLanguage(env.DB, body.deviceToken)) ?? "es";
+    }
     await upsertLiveActivity(env.DB, {
       activityPushToken: body.activityPushToken,
       gamePk,
       deviceToken: body.deviceToken ?? null,
       sandbox: parseBoolean(body.sandbox, false),
+      language,
     });
-    return json({ ok: true });
+    return json({ ok: true, language });
   }
 
   if (url.pathname === "/api/live-activities" && request.method === "DELETE") {

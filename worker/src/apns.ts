@@ -1,4 +1,6 @@
 import { bundleId, type AppEnv } from "./env";
+import { storedLanguage, type PushLanguage } from "./http";
+import { teamById } from "./teams";
 import { signApnsJwt } from "./jwt";
 import type { GameEvent, GameStateSnapshot, LiveActivityContentState } from "./types";
 
@@ -66,42 +68,38 @@ async function providerToken(env: AppEnv): Promise<string> {
   return token;
 }
 
-export function formatAlertPayload(event: GameEvent): AlertPayload {
+/**
+ * Alert text per language. Spanish matches the app's foreground `localizedAlert`
+ * wording ("Comenzó el juego", "Cambio en el marcador", "Final").
+ */
+export function alertText(
+  event: GameEvent,
+  language: PushLanguage = "es",
+): { title: string; body: string } {
+  const lang = storedLanguage(language);
   const score = `${event.awayAbbr} ${event.awayScore}, ${event.homeAbbr} ${event.homeScore}`;
   if (event.type === "gameStart") {
-    return {
-      aps: {
-        alert: {
-          title: "Game started",
-          body: `${event.awayAbbr} @ ${event.homeAbbr} is underway.`,
-        },
-        sound: "default",
-        "thread-id": `game-${event.gamePk}`,
-      },
-      gamePk: event.gamePk,
-      eventType: event.type,
-    };
+    if (lang === "es") {
+      const away = teamById(event.awayTeamId)?.shortName ?? event.awayAbbr;
+      const home = teamById(event.homeTeamId)?.shortName ?? event.homeAbbr;
+      return { title: "Comenzó el juego", body: `Comenzó el juego ${away} contra ${home}.` };
+    }
+    return { title: "Game started", body: `${event.awayAbbr} @ ${event.homeAbbr} is underway.` };
   }
   if (event.type === "finalScore") {
-    return {
-      aps: {
-        alert: {
-          title: "Final",
-          body: `${score}`,
-        },
-        sound: "default",
-        "thread-id": `game-${event.gamePk}`,
-      },
-      gamePk: event.gamePk,
-      eventType: event.type,
-    };
+    return { title: "Final", body: score };
   }
+  if (event.type === "scoreChange") {
+    return { title: lang === "es" ? "Cambio en el marcador" : "Score update", body: score };
+  }
+  // Unknown event types fall back to a neutral score line.
+  return { title: lang === "es" ? "Cambio en el marcador" : "Score update", body: score };
+}
+
+export function formatAlertPayload(event: GameEvent, language: PushLanguage = "es"): AlertPayload {
   return {
     aps: {
-      alert: {
-        title: "Score update",
-        body: score,
-      },
+      alert: alertText(event, language),
       sound: "default",
       "thread-id": `game-${event.gamePk}`,
     },
@@ -113,6 +111,7 @@ export function formatAlertPayload(event: GameEvent): AlertPayload {
 export function contentStateFromGame(
   state: GameStateSnapshot,
   nowSeconds = Math.floor(Date.now() / 1000),
+  language: PushLanguage = "es",
 ): LiveActivityContentState {
   return {
     awayScore: state.awayScore,
@@ -129,7 +128,7 @@ export function contentStateFromGame(
     batterName: state.batterName ?? null,
     pitcherName: state.pitcherName ?? null,
     lastPlay: state.lastPlay ?? null,
-    language: "es",
+    language: storedLanguage(language),
     updatedAt: nowSeconds,
   };
 }
@@ -138,12 +137,13 @@ export function formatLiveActivityPayload(
   state: GameStateSnapshot,
   event: "update" | "end",
   nowSeconds = Math.floor(Date.now() / 1000),
+  language: PushLanguage = "es",
 ): LiveActivityPayload {
   const payload: LiveActivityPayload = {
     aps: {
       timestamp: nowSeconds,
       event,
-      "content-state": contentStateFromGame(state, nowSeconds),
+      "content-state": contentStateFromGame(state, nowSeconds, language),
     },
   };
   if (event === "update") {

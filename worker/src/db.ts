@@ -1,4 +1,5 @@
 import { HttpError } from "./http";
+import { storedLanguage, type PushLanguage } from "./http";
 import type { GameComment, GameStateSnapshot, PickemPick, PickResult } from "./types";
 
 export interface DeviceRecord {
@@ -8,6 +9,7 @@ export interface DeviceRecord {
   scoreChanges: boolean;
   finalScore: boolean;
   sandbox: boolean;
+  language: PushLanguage;
 }
 
 export interface LiveActivityRecord {
@@ -15,6 +17,7 @@ export interface LiveActivityRecord {
   gamePk: number;
   deviceToken: string | null;
   sandbox: boolean;
+  language: PushLanguage;
 }
 
 function nowIso(): string {
@@ -30,20 +33,22 @@ export async function upsertDevice(
     scoreChanges: boolean;
     finalScore: boolean;
     sandbox: boolean;
+    language: PushLanguage;
   },
 ): Promise<void> {
   const ts = nowIso();
   await db
     .prepare(
       `INSERT INTO devices (
-         device_token, favorite_team_id, game_start, score_changes, final_score, sandbox, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         device_token, favorite_team_id, game_start, score_changes, final_score, sandbox, language, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(device_token) DO UPDATE SET
          favorite_team_id = excluded.favorite_team_id,
          game_start = excluded.game_start,
          score_changes = excluded.score_changes,
          final_score = excluded.final_score,
          sandbox = excluded.sandbox,
+         language = excluded.language,
          updated_at = excluded.updated_at`,
     )
     .bind(
@@ -53,9 +58,15 @@ export async function upsertDevice(
       input.scoreChanges ? 1 : 0,
       input.finalScore ? 1 : 0,
       input.sandbox ? 1 : 0,
+      input.language,
       ts,
       ts,
     )
+    .run();
+  // Keep this phone's Live Activities in the same language as its alerts.
+  await db
+    .prepare("UPDATE live_activities SET language = ?, updated_at = ? WHERE device_token = ?")
+    .bind(input.language, ts, input.deviceToken)
     .run();
 }
 
@@ -71,22 +82,42 @@ export async function upsertLiveActivity(
     gamePk: number;
     deviceToken: string | null;
     sandbox: boolean;
+    language: PushLanguage;
   },
 ): Promise<void> {
   const ts = nowIso();
   await db
     .prepare(
       `INSERT INTO live_activities (
-         activity_push_token, game_pk, device_token, sandbox, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?)
+         activity_push_token, game_pk, device_token, sandbox, language, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(activity_push_token) DO UPDATE SET
          game_pk = excluded.game_pk,
          device_token = excluded.device_token,
          sandbox = excluded.sandbox,
+         language = excluded.language,
          updated_at = excluded.updated_at`,
     )
-    .bind(input.activityPushToken, input.gamePk, input.deviceToken, input.sandbox ? 1 : 0, ts, ts)
+    .bind(
+      input.activityPushToken,
+      input.gamePk,
+      input.deviceToken,
+      input.sandbox ? 1 : 0,
+      input.language,
+      ts,
+      ts,
+    )
     .run();
+}
+
+/** Language saved for a registered device, or null when the device is unknown. */
+export async function deviceLanguage(db: D1Database, deviceToken: string): Promise<PushLanguage | null> {
+  const row = await db
+    .prepare("SELECT language FROM devices WHERE device_token = ?")
+    .bind(deviceToken)
+    .first<{ language: string | null }>();
+  if (!row) return null;
+  return storedLanguage(row.language);
 }
 
 export async function deleteLiveActivity(db: D1Database, activityPushToken: string): Promise<void> {
@@ -96,7 +127,7 @@ export async function deleteLiveActivity(db: D1Database, activityPushToken: stri
 export async function devicesForTeam(db: D1Database, teamId: number): Promise<DeviceRecord[]> {
   const result = await db
     .prepare(
-      `SELECT device_token, favorite_team_id, game_start, score_changes, final_score, sandbox
+      `SELECT device_token, favorite_team_id, game_start, score_changes, final_score, sandbox, language
        FROM devices WHERE favorite_team_id = ?`,
     )
     .bind(teamId)
@@ -107,6 +138,7 @@ export async function devicesForTeam(db: D1Database, teamId: number): Promise<De
       score_changes: number;
       final_score: number;
       sandbox: number;
+      language: string | null;
     }>();
 
   return (result.results ?? []).map((row) => ({
@@ -116,13 +148,14 @@ export async function devicesForTeam(db: D1Database, teamId: number): Promise<De
     scoreChanges: !!row.score_changes,
     finalScore: !!row.final_score,
     sandbox: !!row.sandbox,
+    language: storedLanguage(row.language),
   }));
 }
 
 export async function liveActivitiesForGame(db: D1Database, gamePk: number): Promise<LiveActivityRecord[]> {
   const result = await db
     .prepare(
-      `SELECT activity_push_token, game_pk, device_token, sandbox
+      `SELECT activity_push_token, game_pk, device_token, sandbox, language
        FROM live_activities WHERE game_pk = ?`,
     )
     .bind(gamePk)
@@ -131,6 +164,7 @@ export async function liveActivitiesForGame(db: D1Database, gamePk: number): Pro
       game_pk: number;
       device_token: string | null;
       sandbox: number;
+      language: string | null;
     }>();
 
   return (result.results ?? []).map((row) => ({
@@ -138,6 +172,7 @@ export async function liveActivitiesForGame(db: D1Database, gamePk: number): Pro
     gamePk: row.game_pk,
     deviceToken: row.device_token,
     sandbox: !!row.sandbox,
+    language: storedLanguage(row.language),
   }));
 }
 

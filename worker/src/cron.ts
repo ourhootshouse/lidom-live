@@ -133,7 +133,7 @@ export async function runScheduledPoll(env: AppEnv, deps: CronDeps = {}): Promis
           if (seen.has(device.deviceToken)) continue;
           seen.add(device.deviceToken);
           if (!deviceWantsEvent(device, event.type)) continue;
-          const result = await apns.sendAlert(device.deviceToken, formatAlertPayload(event), device.sandbox);
+          const result = await apns.sendAlert(device.deviceToken, formatAlertPayload(event, device.language), device.sandbox);
           if (result.ok) alertsSent += 1;
           else if (isDeadApnsToken(result)) await deleteDevice(env.DB, device.deviceToken);
           else if (canSendApns) {
@@ -158,7 +158,7 @@ export async function runScheduledPoll(env: AppEnv, deps: CronDeps = {}): Promis
         for (const activity of activities) {
           const result = await apns.sendLiveActivity(
             activity.activityPushToken,
-            formatLiveActivityPayload(current, liveEvent),
+            formatLiveActivityPayload(current, liveEvent, Math.floor(Date.now() / 1000), activity.language),
             activity.sandbox,
           );
           if (result.ok) liveActivitiesSent += 1;

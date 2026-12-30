@@ -364,14 +364,14 @@ final class LiveActivityManager: ObservableObject {
                 activityPushToken: token,
                 gamePk: gamePk,
                 deviceToken: preferences.deviceToken,
-                language: currentLanguageCode,
                 sandbox: {
                     #if DEBUG
                     return true
                     #else
                     return false
                     #endif
-                }()
+                }(),
+                language: currentLanguageCode
             )
         } catch {
             lastError = LocalizedErrors.message(for: error)

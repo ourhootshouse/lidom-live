@@ -70,20 +70,107 @@ const NAMED_ENTITIES: Record<string, string> = {
   Uuml: "Ü",
   iquest: "¿",
   iexcl: "¡",
+  AMP: "&",
+  LT: "<",
+  GT: ">",
+  QUOT: '"',
+  ensp: " ",
+  emsp: " ",
+  thinsp: " ",
+  percnt: "%",
+  sbquo: "‚",
+  bdquo: "„",
+  lsaquo: "‹",
+  rsaquo: "›",
+  bull: "•",
+  middot: "·",
+  copy: "©",
+  reg: "®",
+  trade: "™",
+  deg: "°",
+  euro: "€",
+  pound: "£",
+  cent: "¢",
+  yen: "¥",
+  ordf: "ª",
+  ordm: "º",
+  sect: "§",
+  para: "¶",
+  times: "×",
+  divide: "÷",
+  plusmn: "±",
+  frac12: "½",
+  frac14: "¼",
+  frac34: "¾",
+  sup1: "¹",
+  sup2: "²",
+  sup3: "³",
+  szlig: "ß",
+  agrave: "à",
+  egrave: "è",
+  igrave: "ì",
+  ograve: "ò",
+  ugrave: "ù",
+  Agrave: "À",
+  Egrave: "È",
+  Igrave: "Ì",
+  Ograve: "Ò",
+  Ugrave: "Ù",
+  acirc: "â",
+  ecirc: "ê",
+  icirc: "î",
+  ocirc: "ô",
+  ucirc: "û",
+  Acirc: "Â",
+  Ecirc: "Ê",
+  Icirc: "Î",
+  Ocirc: "Ô",
+  Ucirc: "Û",
+  auml: "ä",
+  euml: "ë",
+  iuml: "ï",
+  ouml: "ö",
+  Auml: "Ä",
+  Euml: "Ë",
+  Iuml: "Ï",
+  Ouml: "Ö",
+  atilde: "ã",
+  otilde: "õ",
+  Atilde: "Ã",
+  Otilde: "Õ",
+  ccedil: "ç",
+  Ccedil: "Ç",
 };
 
+// HTML maps these numeric references to Windows-1252 characters.
+const WINDOWS_1252: Record<number, string> = {
+  128: "€", 130: "‚", 131: "ƒ", 132: "„", 133: "…", 134: "†", 135: "‡",
+  136: "ˆ", 137: "‰", 138: "Š", 139: "‹", 140: "Œ", 142: "Ž", 145: "‘",
+  146: "’", 147: "“", 148: "”", 149: "•", 150: "–", 151: "—", 152: "˜",
+  153: "™", 154: "š", 155: "›", 156: "œ", 158: "ž", 159: "Ÿ",
+};
+
+/** Decodes HTML entities in a single pass. The result is plain text and must be rendered as text. */
 export function decodeHtmlEntities(input: string): string {
-  return input.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g, (match, code: string) => {
-    if (code.startsWith("#x") || code.startsWith("#X")) {
-      const n = Number.parseInt(code.slice(2), 16);
-      return Number.isFinite(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : match;
-    }
+  if (!input.includes("&")) return input;
+  return input.replace(/&(#(?:x|X)[0-9a-fA-F]+|#\d+|[a-zA-Z][a-zA-Z0-9]*);/g, (match, code: string) => {
     if (code.startsWith("#")) {
-      const n = Number.parseInt(code.slice(1), 10);
-      return Number.isFinite(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : match;
+      const hex = code[1] === "x" || code[1] === "X";
+      const n = Number.parseInt(code.slice(hex ? 2 : 1), hex ? 16 : 10);
+      if (!Number.isFinite(n) || n <= 0 || n > 0x10ffff || (n >= 0xd800 && n <= 0xdfff)) return match;
+      if (WINDOWS_1252[n]) return WINDOWS_1252[n];
+      if (n < 0x20 || (n >= 0x7f && n <= 0x9f)) {
+        return n === 9 || n === 10 || n === 13 ? " " : match;
+      }
+      return n === 160 ? " " : String.fromCodePoint(n);
     }
-    return NAMED_ENTITIES[code] ?? match;
+    return Object.prototype.hasOwnProperty.call(NAMED_ENTITIES, code) ? NAMED_ENTITIES[code] : match;
   });
+}
+
+function decodeNewsText(input: string): string {
+  const decoded = decodeHtmlEntities(input);
+  return decoded === input ? input : decoded.replace(/\s+/g, " ").trim();
 }
 
 function asciiLower(input: string): string {
@@ -768,7 +855,15 @@ export async function loadCachedNews(
       fetchMlbTransactions(env, todayIso, fetchImpl),
     ),
   ]);
-  const merged = dedupeNewsItems([...articles, ...transactions]);
+  // Feeds sometimes double-encode entities. Apply one final decoding pass to both fresh and
+  // cached items; clients display these fields as text. URLs are left unchanged.
+  const decodeItem = (item: NewsItem): NewsItem => ({
+    ...item,
+    title: decodeNewsText(item.title),
+    snippet: decodeNewsText(item.snippet),
+    source: decodeNewsText(item.source),
+  });
+  const merged = dedupeNewsItems([...articles, ...transactions].map(decodeItem));
   return {
     items: merged,
     articleCount: articles.length,

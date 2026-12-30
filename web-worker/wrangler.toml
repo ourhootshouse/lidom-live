@@ -1,0 +1,33 @@
+name = "pelota-web"
+main = "src/index.ts"
+compatibility_date = "2026-12-29"
+
+[assets]
+directory = "../web-dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+html_handling = "none"
+run_worker_first = true
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 0.1
+
+[[routes]]
+pattern = "pelotadominicanainvernal.com"
+custom_domain = true
+
+[[routes]]
+pattern = "www.pelotadominicanainvernal.com"
+custom_domain = true
+
+[[routes]]
+pattern = "pelotadominicanainvernal.app"
+custom_domain = true
+
+[[routes]]
+pattern = "www.pelotadominicanainvernal.app"
+custom_domain = true

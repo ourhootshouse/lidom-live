@@ -40,3 +40,4 @@ worker/coverage/
 *.p12
 *.mobileprovision
 *.pem
+web-dist/

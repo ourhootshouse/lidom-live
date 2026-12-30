@@ -11,10 +11,11 @@ The Worker normalizes the public MLB Stats API (`sportId=17`, `leagueId=131`) in
 | `worker/` | Cloudflare Worker (TypeScript, D1, Cron Trigger, Vitest) |
 | `ios/` | SwiftUI iOS 17+ app + WidgetKit Live Activities extension (XcodeGen) |
 | `web/` | Pelota Invernal Vite + React web app |
-| `docs/` | GitHub Pages build of the web app |
+| `docs/` | GitHub Pages redirect pages that forward old `/lidom-live/` links to the custom domain |
+| `web-worker/` | `pelota-web` Cloudflare Worker that serves the built site (`web-dist/`) on `pelotadominicanainvernal.com` |
 | `.github/workflows/ci.yml` | Worker tests + iOS simulator build |
 
-The web app is published at [https://ourhootshouse.github.io/lidom-live/](https://ourhootshouse.github.io/lidom-live/).
+The web app is published at [https://pelotadominicanainvernal.com/](https://pelotadominicanainvernal.com/). The old address https://ourhootshouse.github.io/lidom-live/ redirects there.
 
 ## Data source
 
@@ -136,7 +137,7 @@ npm run dev
 npm run build
 ```
 
-`npm run build` writes the production site to `docs/` for GitHub Pages. The client reads live data from `https://lidom-api.ourhootshouse.workers.dev`.
+`npm run build` builds the production site into `web-dist/` for the `pelota-web` Worker and writes redirect pages to `docs/` for GitHub Pages. Deploy the site with `cd web-worker && npx wrangler deploy` after building. The client reads live data from `https://lidom-api.ourhootshouse.workers.dev`.
 
 ## CI
 

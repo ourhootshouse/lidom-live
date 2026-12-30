@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pelota Dominicana Invernal</title>
+<script>
+(function () {
+  var ORIGIN = "https://pelotadominicanainvernal.com";
+  var PREFIX = "/lidom-live";
+  var path = window.location.pathname || "/";
+  if (path === PREFIX) {
+    path = "/";
+  } else if (path.indexOf(PREFIX + "/") === 0) {
+    path = path.slice(PREFIX.length);
+  } else {
+    path = "/";
+  }
+  // Only ever a path on the new origin: collapse leading slashes/backslashes and drop backslashes.
+  var BS = String.fromCharCode(92);
+  while (path.charAt(0) === "/" || path.charAt(0) === BS) path = path.slice(1);
+  path = "/" + path.split(BS).join("");
+  if (path === "/index.html") path = "/";
+  window.location.replace(ORIGIN + path + window.location.search + window.location.hash);
+})();
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=https://pelotadominicanainvernal.com/"></noscript>
+</head>
+<body>
+<p>Nos mudamos a <a href="https://pelotadominicanainvernal.com/">pelotadominicanainvernal.com/</a>. / We moved to <a href="https://pelotadominicanainvernal.com/">pelotadominicanainvernal.com/</a>.</p>
+</body>
+</html>

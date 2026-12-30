@@ -41,3 +41,4 @@ worker/coverage/
 *.mobileprovision
 *.pem
 web-dist/
+web-worker/.wrangler/

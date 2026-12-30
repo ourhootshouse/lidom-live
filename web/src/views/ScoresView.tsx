@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import { AdSlot } from "../components/AdSlot";
 import { useEffect, useState } from "react";
 import { fetchPickem, isFinalGame, isLiveGame, submitPick, visibleScore } from "../api";
 import { DateStrip } from "../components/Sheets";
@@ -23,6 +25,7 @@ interface ScoresViewProps {
   onSelectDate: (date: string) => void;
   onOpenCalendar: () => void;
   onOpenGame: (gamePk: number) => void;
+  gameOpen?: boolean;
 }
 
 export function ScoresView({
@@ -38,6 +41,7 @@ export function ScoresView({
   onSelectDate,
   onOpenCalendar,
   onOpenGame,
+  gameOpen = false,
 }: ScoresViewProps) {
   const today = todayIso();
   const dates = dateStrip(selectedDate, today);
@@ -173,11 +177,11 @@ export function ScoresView({
         </>
       ) : null}
       {error ? <p className="error">{error}</p> : null}
-      {games.map((game) => {
+      {games.map((game, index) => {
         const pick = picksByGame[game.gamePk];
         return (
+          <Fragment key={game.gamePk}>
           <GameCard
-            key={game.gamePk}
             game={game}
             records={records}
             l10n={l10n}
@@ -186,6 +190,8 @@ export function ScoresView({
             pickResult={pick?.result ?? null}
             onPickTeam={handlePick}
           />
+          {index === Math.min(2, games.length - 1) && !gameOpen ? <AdSlot placement="scores" language={l10n.language} /> : null}
+          </Fragment>
         );
       })}
       {!loading && games.length === 0 ? (

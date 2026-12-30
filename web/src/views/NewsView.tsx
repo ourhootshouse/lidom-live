@@ -1,3 +1,4 @@
+import { AdSlot } from "../components/AdSlot";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchNews } from "../api";
 import { Crest } from "../components/Crest";
@@ -12,9 +13,10 @@ interface NewsViewProps {
   teams: Team[];
   favoriteTeamId: number | null;
   initialTeamId?: number;
+  gameOpen?: boolean;
 }
 
-export function NewsView({ l10n, teams, favoriteTeamId, initialTeamId }: NewsViewProps) {
+export function NewsView({ l10n, teams, favoriteTeamId, initialTeamId, gameOpen = false }: NewsViewProps) {
   const [teamFilter, setTeamFilter] = useState<TeamFilter>(() => initialTeamId ?? "all");
   const [includeLeague, setIncludeLeague] = useState(true);
   const [category, setCategory] = useState<CategoryFilter>("all");
@@ -263,6 +265,8 @@ export function NewsView({ l10n, teams, favoriteTeamId, initialTeamId }: NewsVie
           {loadingMore ? l10n.newsLoadingMore : l10n.newsLoadMore}
         </button>
       ) : null}
+
+      {items.length > 0 && !gameOpen ? <AdSlot placement="news" language={l10n.language} /> : null}
     </main>
   );
 }

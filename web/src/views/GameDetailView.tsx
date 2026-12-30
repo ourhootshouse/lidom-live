@@ -1,3 +1,4 @@
+import { AdSlot } from "../components/AdSlot";
 import { useEffect, useMemo, useState } from "react";
 import {fetchComments, hasStarted, isFinalGame, isLiveGame, postComment, reportComment, visibleScore, toggleCommentReaction } from "../api";
 import { TurnstileWidget } from "../components/TurnstileWidget";
@@ -68,10 +69,20 @@ export function GameDetailView({ l10n, detail, previewGame, loading, error, auth
                 {l10n.info}
               </button>
             </div>
-            {tab === "box" ? <BoxScore detail={detail} l10n={l10n} homeBox={homeBox} onHomeBox={setHomeBox} /> : null}
+            {tab === "box" ? (
+              <>
+                <BoxScore detail={detail} l10n={l10n} homeBox={homeBox} onHomeBox={setHomeBox} />
+                <AdSlot placement="gameDetail" language={l10n.language} />
+              </>
+            ) : null}
             {tab === "plays" ? <Plays detail={detail} l10n={l10n} /> : null}
             {tab === "comments" ? <CommentsTab gamePk={detail.gamePk} l10n={l10n} authUser={authUser} onOpenAuth={onOpenAuth} /> : null}
-            {tab === "info" ? <InfoTab detail={detail} previewGame={previewGame} l10n={l10n} /> : null}
+            {tab === "info" ? (
+              <>
+                <InfoTab detail={detail} previewGame={previewGame} l10n={l10n} />
+                <AdSlot placement="gameDetail" language={l10n.language} />
+              </>
+            ) : null}
           </>
         ) : null}
       </div>

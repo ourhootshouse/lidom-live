@@ -1,3 +1,4 @@
+import { AdSlot } from "../components/AdSlot";
 import { GameCard } from "../components/GameCard";
 import { mediumDate } from "../dates";
 import type { L10n } from "../l10n";
@@ -14,6 +15,7 @@ interface ScheduleViewProps {
   favoriteTeamId: number | null;
   onFilter: (value: number | "all" | "mine") => void;
   onOpenGame: (gamePk: number) => void;
+  gameOpen?: boolean;
 }
 
 export function ScheduleView({
@@ -26,6 +28,7 @@ export function ScheduleView({
   favoriteTeamId,
   onFilter,
   onOpenGame,
+  gameOpen = false,
 }: ScheduleViewProps) {
   const dates: string[] = [];
   for (const game of games) {
@@ -59,7 +62,7 @@ export function ScheduleView({
       </div>
       {loading && games.length === 0 ? <p className="muted">{l10n.refresh}…</p> : null}
       {error ? <p className="error">{error}</p> : null}
-      {dates.map((date) => (
+      {dates.map((date, index) => (
         <section key={date} style={{ display: "grid", gap: 10 }}>
           <div className="date-group">{mediumDate(date, l10n.language).toUpperCase()}</div>
           {games
@@ -67,6 +70,7 @@ export function ScheduleView({
             .map((game) => (
               <GameCard key={game.gamePk} game={game} l10n={l10n} onOpen={onOpenGame} />
             ))}
+          {index === Math.floor((dates.length - 1) / 2) && !gameOpen ? <AdSlot placement="schedule" language={l10n.language} /> : null}
         </section>
       ))}
       {!loading && games.length === 0 ? (

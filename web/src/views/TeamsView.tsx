@@ -1,3 +1,4 @@
+import { AdSlot } from "../components/AdSlot";
 import { Crest } from "../components/Crest";
 import type { L10n } from "../l10n";
 import { teamColor, withAlpha } from "../teams";
@@ -12,9 +13,10 @@ interface TeamsViewProps {
   favoriteTeamId: number | null;
   onOpenTeam: (teamId: number) => void;
   onFavorite: (teamId: number) => void;
+  gameOpen?: boolean;
 }
 
-export function TeamsView({ l10n, teams, records, loading, error, favoriteTeamId, onOpenTeam, onFavorite }: TeamsViewProps) {
+export function TeamsView({ l10n, teams, records, loading, error, favoriteTeamId, onOpenTeam, onFavorite, gameOpen = false }: TeamsViewProps) {
   return (
     <div className="page">
       <h1 className="page-title">{l10n.tabTeams}</h1>
@@ -61,6 +63,7 @@ export function TeamsView({ l10n, teams, records, loading, error, favoriteTeamId
         </div>
       )}
       {error ? <p className="error">{error}</p> : null}
+      {teams.length > 0 && !gameOpen ? <AdSlot placement="teams" language={l10n.language} /> : null}
     </div>
   );
 }

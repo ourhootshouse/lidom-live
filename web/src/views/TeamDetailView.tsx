@@ -1,3 +1,4 @@
+import { AdSlot } from "../components/AdSlot";
 import { useMemo, useState } from "react";
 import { isFinalGame } from "../api";
 import { mediumDate } from "../dates";
@@ -22,6 +23,7 @@ interface TeamDetailViewProps {
   onFavorite: () => void;
   onOpenGame: (gamePk: number) => void;
   onOpenNews?: () => void;
+  gameOpen?: boolean;
 }
 
 export function TeamDetailView({
@@ -37,6 +39,7 @@ export function TeamDetailView({
   onFavorite,
   onOpenGame,
   onOpenNews,
+  gameOpen = false,
 }: TeamDetailViewProps) {
   const [tab, setTab] = useState<"roster" | "schedule">("roster");
   const [query, setQuery] = useState("");
@@ -195,6 +198,7 @@ export function TeamDetailView({
           ) : null}
         </>
       )}
+      {!loading && !error && !gameOpen ? <AdSlot placement="teamDetail" language={l10n.language} /> : null}
     </div>
   );
 }

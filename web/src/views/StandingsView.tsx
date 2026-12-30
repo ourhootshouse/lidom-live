@@ -1,3 +1,4 @@
+import { AdSlot } from "../components/AdSlot";
 import type { L10n } from "../l10n";
 import { teamColor, withAlpha } from "../teams";
 import type { StandingRow } from "../types";
@@ -11,9 +12,10 @@ interface StandingsViewProps {
   error: string | null;
   favoriteTeamId: number | null;
   onSegment: (segment: "regular" | "roundRobin") => void;
+  gameOpen?: boolean;
 }
 
-export function StandingsView({ l10n, segment, rows, loading, error, favoriteTeamId, onSegment }: StandingsViewProps) {
+export function StandingsView({ l10n, segment, rows, loading, error, favoriteTeamId, onSegment, gameOpen = false }: StandingsViewProps) {
   const cutoff = segment === "regular" ? 4 : 2;
   return (
     <div className="page">
@@ -77,6 +79,7 @@ export function StandingsView({ l10n, segment, rows, loading, error, favoriteTea
           })}
         </div>
       ) : null}
+      {rows.length > 0 && !gameOpen ? <AdSlot placement="standings" language={l10n.language} /> : null}
       {!loading && rows.length === 0 ? (
         <div className="card empty">
           <div className="icon">#</div>

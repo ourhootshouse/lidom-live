@@ -11,6 +11,8 @@ import {
   isLiveGame,
 } from "./api";
 import { Crest } from "./components/Crest";
+import { SiteFooter } from "./components/SiteFooter";
+import { loadConsentMessaging } from "./privacyPreferences";
 import { AuthModal } from "./components/AuthModal";
 import { NarrationMiniPlayer } from "./components/NarrationMiniPlayer";
 import { useNarration } from "./narration";
@@ -92,6 +94,11 @@ export function App() {
     readSessionToken() ? readCachedUser<AuthUser>() : null,
   );
   const [authOpen, setAuthOpen] = useState(false);
+
+  // No-op unless Google consent messaging is enabled at build time (VITE_ADSENSE_CMP=true).
+  useEffect(() => {
+    loadConsentMessaging();
+  }, []);
 
   useEffect(() => {
     if (!readSessionToken()) return;
@@ -481,6 +488,7 @@ export function App() {
             }}
             onOpenCalendar={() => setCalendarOpen(true)}
             onOpenGame={openGame}
+            gameOpen={Boolean(route.gamePk)}
           />
         ) : null}
 
@@ -490,6 +498,7 @@ export function App() {
             teams={teams}
             favoriteTeamId={favoriteTeamId}
             initialTeamId={route.teamId}
+            gameOpen={Boolean(route.gamePk)}
           />
         ) : null}
 
@@ -504,6 +513,7 @@ export function App() {
             favoriteTeamId={favoriteTeamId}
             onFilter={setScheduleFilter}
             onOpenGame={openGame}
+            gameOpen={Boolean(route.gamePk)}
           />
         ) : null}
 
@@ -516,6 +526,7 @@ export function App() {
             error={standingsError}
             favoriteTeamId={favoriteTeamId}
             onSegment={setSegment}
+            gameOpen={Boolean(route.gamePk)}
           />
         ) : null}
 
@@ -533,6 +544,7 @@ export function App() {
             onFavorite={() => applyFavorite(currentTeam.id)}
             onOpenGame={openGame}
             onOpenNews={() => navigate({ tab: "news", teamId: currentTeam.id })}
+            gameOpen={Boolean(route.gamePk)}
           />
         ) : null}
 
@@ -546,6 +558,7 @@ export function App() {
             favoriteTeamId={favoriteTeamId}
             onOpenTeam={(teamId) => navigate({ tab: "teams", teamId })}
             onFavorite={applyFavorite}
+            gameOpen={Boolean(route.gamePk)}
           />
         ) : null}
 
@@ -580,6 +593,8 @@ export function App() {
             }}
           />
         ) : null}
+
+        <SiteFooter language={language} />
       </div>
 
       {narration.isRunning && route.gamePk !== narration.activeGamePk ? (

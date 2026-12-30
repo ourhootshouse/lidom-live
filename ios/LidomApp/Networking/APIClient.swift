@@ -86,7 +86,7 @@ final class APIClient {
         return try await get("/api/teams/\(teamId)/roster", query: ["season": season])
     }
 
-    func registerDevice(token: String, favoriteTeamId: Int?, gameStart: Bool, scoreChanges: Bool, finalScore: Bool, sandbox: Bool) async throws {
+    func registerDevice(token: String, favoriteTeamId: Int?, gameStart: Bool, scoreChanges: Bool, finalScore: Bool, sandbox: Bool, language: String) async throws {
         if useMockData { return }
         try await post("/api/devices/register", body: [
             "deviceToken": token,
@@ -97,6 +97,7 @@ final class APIClient {
                 "finalScore": finalScore,
             ],
             "sandbox": sandbox,
+            "language": language,
         ])
     }
 
@@ -105,12 +106,13 @@ final class APIClient {
         try await delete("/api/devices", token: token)
     }
 
-    func registerLiveActivity(activityPushToken: String, gamePk: Int, deviceToken: String?, sandbox: Bool) async throws {
+    func registerLiveActivity(activityPushToken: String, gamePk: Int, deviceToken: String?, sandbox: Bool, language: String) async throws {
         if useMockData { return }
         var body: [String: Any] = [
             "activityPushToken": activityPushToken,
             "gamePk": gamePk,
             "sandbox": sandbox,
+            "language": language,
         ]
         if let deviceToken { body["deviceToken"] = deviceToken }
         try await post("/api/live-activities", body: body)

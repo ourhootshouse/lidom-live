@@ -53,7 +53,8 @@ final class PushNotificationManager: NSObject, ObservableObject, UNUserNotificat
                 gameStart: preferences.alertGameStart,
                 scoreChanges: preferences.alertScoreChanges,
                 finalScore: preferences.alertFinalScore,
-                sandbox: isSandbox
+                sandbox: isSandbox,
+                language: preferences.language.rawValue
             )
         } catch {
             lastError = LocalizedErrors.message(for: error)

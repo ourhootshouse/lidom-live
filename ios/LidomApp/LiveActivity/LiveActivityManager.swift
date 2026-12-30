@@ -210,6 +210,16 @@ final class LiveActivityManager: ObservableObject {
         }
     }
 
+    /// Re-sends every active Live Activity push token so the server uses the newly chosen language.
+    func reregisterForLanguageChange() async {
+        for activity in Activity<LidomGameAttributes>.activities {
+            let gamePk = activity.attributes.gamePk
+            guard gamePk != Self.previewGamePk, let token = activity.pushToken else { continue }
+            let hex = token.map { String(format: "%02x", $0) }.joined()
+            await register(token: hex, gamePk: gamePk)
+        }
+    }
+
     // MARK: - Settings Preview Tool (works offline / between live games)
 
     func startPreview() async {
@@ -354,6 +364,7 @@ final class LiveActivityManager: ObservableObject {
                 activityPushToken: token,
                 gamePk: gamePk,
                 deviceToken: preferences.deviceToken,
+                language: currentLanguageCode,
                 sandbox: {
                     #if DEBUG
                     return true

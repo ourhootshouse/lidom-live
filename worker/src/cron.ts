@@ -152,16 +152,48 @@ export async function runScheduledPoll(env: AppEnv, deps: CronDeps = {}): Promis
       }
     }
 
-    if (liveActivityChanged(previous, current) && activities.length > 0) {
+    // Also refresh unchanged live games. The Lock Screen marks a Live Activity stale
+    // 180s after the last update, and a dropped push is otherwise never retried
+    // until the next state change. Heartbeats use priority 5 so they do not spend
+    // the hourly ActivityKit budget. Score, inning, and final updates stay priority 10.
+    const changed = liveActivityChanged(previous, current);
+    const heartbeat = !changed && current.abstractState === "Live";
+    if ((changed || heartbeat) && activities.length > 0) {
       const liveEvent = isFinalState(current) ? "end" : "update";
       if (current.abstractState === "Live" || current.abstractState === "Final" || isFinalState(current)) {
+        const scoreOrInningChanged =
+          !previous ||
+          previous.awayScore !== current.awayScore ||
+          previous.homeScore !== current.homeScore ||
+          previous.inning !== current.inning ||
+          previous.isTopInning !== current.isTopInning ||
+          previous.abstractState !== current.abstractState ||
+          isFinalState(current);
+        const priority: "5" | "10" = scoreOrInningChanged ? "10" : "5";
         for (const activity of activities) {
           const result = await apns.sendLiveActivity(
             activity.activityPushToken,
             formatLiveActivityPayload(current, liveEvent, Math.floor(Date.now() / 1000), activity.language),
             activity.sandbox,
+            priority,
           );
-          if (result.ok) liveActivitiesSent += 1;
+          if (result.ok) {
+            liveActivitiesSent += 1;
+            console.log(
+              JSON.stringify({
+                message: "apns live activity sent",
+                gamePk: game.gamePk,
+                status: result.status,
+                priority,
+                event: liveEvent,
+                heartbeat,
+                sandbox: activity.sandbox,
+                tokenPrefix: activity.activityPushToken.slice(0, 8),
+                awayScore: current.awayScore,
+                homeScore: current.homeScore,
+              }),
+            );
+          }
           else if (isDeadApnsToken(result)) await deleteLiveActivity(env.DB, activity.activityPushToken);
           else if (canSendApns) {
             console.warn(

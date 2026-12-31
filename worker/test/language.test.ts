@@ -139,3 +139,29 @@ describe("push notification language", () => {
     expect(formatAlertPayload(event, "en").aps.alert.body).toBe("AGU @ EST is underway.");
   });
 });
+
+describe("live activity token rotation", () => {
+  it("drops the previous token for the same phone and game", async () => {
+    const env = testEnv();
+    const device = "a".repeat(64);
+    const oldToken = "b".repeat(64);
+    const newToken = "c".repeat(64);
+    const otherGame = "d".repeat(64);
+    await handleApi(
+      post("/api/live-activities", { activityPushToken: oldToken, gamePk: 876315, deviceToken: device }),
+      env,
+    );
+    await handleApi(
+      post("/api/live-activities", { activityPushToken: otherGame, gamePk: 876316, deviceToken: device }),
+      env,
+    );
+    await handleApi(
+      post("/api/live-activities", { activityPushToken: newToken, gamePk: 876315, deviceToken: device }),
+      env,
+    );
+    const sameGame = await liveActivitiesForGame(env.DB, 876315);
+    const kept = await liveActivitiesForGame(env.DB, 876316);
+    expect(sameGame.map((row) => row.activityPushToken)).toEqual([newToken]);
+    expect(kept.map((row) => row.activityPushToken)).toEqual([otherGame]);
+  });
+});

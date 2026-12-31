@@ -108,6 +108,17 @@ export async function upsertLiveActivity(
       ts,
     )
     .run();
+  // A Live Activity push token can rotate. Once this phone registers a new token
+  // for the same game, stop pushing the previous token for that activity.
+  if (input.deviceToken) {
+    await db
+      .prepare(
+        `DELETE FROM live_activities
+         WHERE device_token = ? AND game_pk = ? AND activity_push_token != ?`,
+      )
+      .bind(input.deviceToken, input.gamePk, input.activityPushToken)
+      .run();
+  }
 }
 
 /** Language saved for a registered device, or null when the device is unknown. */

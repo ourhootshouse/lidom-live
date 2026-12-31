@@ -131,3 +131,82 @@ describe("scheduled poll", () => {
     expect(activity).toBeNull();
   });
 });
+
+describe("live activity refresh", () => {
+  it("resends the current live state when nothing changed, at priority 5", async () => {
+    const env = testEnv();
+    const live = normalizeScheduleGame(liveScheduleGame)!;
+    await saveGameState(env.DB, snapshotFromScoreGame(live));
+    await env.DB.prepare(
+      `INSERT INTO live_activities (activity_push_token, game_pk, device_token, sandbox, created_at, updated_at)
+       VALUES ('activity-heartbeat', 876312, 'device-licey', 0, 'now', 'now')`,
+    ).run();
+
+    const sent: { token: string; priority?: string; away: number; home: number }[] = [];
+    const apns: ApnsClient = {
+      async sendAlert() {
+        return { ok: true, status: 200 };
+      },
+      async sendLiveActivity(token, payload, _sandbox, priority) {
+        sent.push({
+          token,
+          priority,
+          away: payload.aps["content-state"].awayScore,
+          home: payload.aps["content-state"].homeScore,
+        });
+        return { ok: true, status: 200 };
+      },
+    };
+
+    const result = await runScheduledPoll(env, {
+      now: new Date("2026-12-27T23:00:00Z"),
+      mlb: async () => ({ dates: [{ games: [liveScheduleGame] }] }),
+      apns,
+    });
+
+    expect(result.liveActivitiesSent).toBe(1);
+    expect(sent).toEqual([
+      {
+        token: "activity-heartbeat",
+        priority: "5",
+        away: liveScheduleGame.teams.away.score,
+        home: liveScheduleGame.teams.home.score,
+      },
+    ]);
+  });
+
+  it("uses priority 10 when the score changes", async () => {
+    const env = testEnv();
+    const preview = normalizeScheduleGame({
+      ...liveScheduleGame,
+      status: { abstractGameState: "Preview", detailedState: "Scheduled" },
+      teams: {
+        away: { score: 0, team: { id: 671, abbreviation: "ESC" } },
+        home: { score: 0, team: { id: 672, abbreviation: "LIC" } },
+      },
+    })!;
+    await saveGameState(env.DB, snapshotFromScoreGame(preview));
+    await env.DB.prepare(
+      `INSERT INTO live_activities (activity_push_token, game_pk, device_token, sandbox, created_at, updated_at)
+       VALUES ('activity-score', 876312, 'device-licey', 0, 'now', 'now')`,
+    ).run();
+
+    const priorities: (string | undefined)[] = [];
+    const apns: ApnsClient = {
+      async sendAlert() {
+        return { ok: true, status: 200 };
+      },
+      async sendLiveActivity(_token, _payload, _sandbox, priority) {
+        priorities.push(priority);
+        return { ok: true, status: 200 };
+      },
+    };
+
+    await runScheduledPoll(env, {
+      now: new Date("2026-12-27T23:00:00Z"),
+      mlb: async () => ({ dates: [{ games: [liveScheduleGame] }] }),
+      apns,
+    });
+    expect(priorities).toEqual(["10"]);
+  });
+});

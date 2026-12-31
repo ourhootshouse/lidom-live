@@ -12,7 +12,12 @@ export interface ApnsSendResult {
 
 export interface ApnsClient {
   sendAlert(token: string, payload: AlertPayload, sandbox: boolean): Promise<ApnsSendResult>;
-  sendLiveActivity(token: string, payload: LiveActivityPayload, sandbox: boolean): Promise<ApnsSendResult>;
+  sendLiveActivity(
+    token: string,
+    payload: LiveActivityPayload,
+    sandbox: boolean,
+    priority?: "5" | "10",
+  ): Promise<ApnsSendResult>;
 }
 
 export interface AlertPayload {
@@ -167,11 +172,11 @@ export function createApnsClient(env: AppEnv, fetchImpl: typeof fetch = fetch): 
         "apns-priority": "10",
       });
     },
-    async sendLiveActivity(token, payload, sandbox) {
+    async sendLiveActivity(token, payload, sandbox, priority = "10") {
       return send(env, fetchImpl, token, payload, sandbox, {
         "apns-push-type": "liveactivity",
         "apns-topic": `${bundleId(env)}.push-type.liveactivity`,
-        "apns-priority": "10",
+        "apns-priority": priority,
       });
     },
   };
